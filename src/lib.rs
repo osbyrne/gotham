@@ -1,0 +1,55 @@
+pub mod store;
+use std::path::PathBuf;
+
+pub struct Workspace {
+    pub home: PathBuf,
+    db: PathBuf,
+}
+
+#[derive(Debug)]
+pub enum PlanError {
+    Conflict,
+    Unavailable,
+    Invalid,
+}
+
+impl PlanError {
+    pub fn message(&self) -> &'static str {
+        match self {
+            Self::Conflict => "conflict",
+            Self::Unavailable => "Database unavailable",
+            Self::Invalid => "Could not save. Check the fields and try again.",
+        }
+    }
+}
+
+impl Workspace {
+    pub fn plan(&self, input: store::Request) -> Result<serde_json::Value, PlanError> {
+        let mut db = store::open(&self.db).map_err(|_| PlanError::Unavailable)?;
+        store::handle(&mut db, input).map_err(|error| {
+            if error.is::<store::RevisionConflict>() {
+                PlanError::Conflict
+            } else {
+                eprintln!("Plan error: {error}");
+                PlanError::Invalid
+            }
+        })
+    }
+
+    pub fn open() -> anyhow::Result<Self> {
+        let home = PathBuf::from(
+            std::env::var_os("HOME").ok_or_else(|| anyhow::anyhow!("No home directory"))?,
+        );
+        let data = std::env::var_os("GOTHAM_DATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home.join(".gotham"));
+        use std::os::unix::fs::DirBuilderExt;
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&data)?;
+        let db = data.join("gotham.sqlite");
+        store::open(&db)?;
+        Ok(Self { home, db })
+    }
+}

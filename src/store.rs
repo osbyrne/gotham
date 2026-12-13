@@ -1,0 +1,281 @@
+use anyhow::{Result, ensure};
+use rusqlite::{Connection, OptionalExtension, Params, named_params, params, types::ValueRef};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::path::Path;
+
+pub fn open(path: &Path) -> Result<Connection> {
+    let mut db = Connection::open(path)?;
+    db.execute_batch("PRAGMA foreign_keys=ON;")?;
+    if db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? == 0 {
+        let tx = db.transaction()?;
+        tx.execute_batch(include_str!("../experiments/manager/metrics.sql"))?;
+        tx.execute_batch(include_str!("schema.sql"))?;
+        tx.commit()?;
+    }
+    Ok(db)
+}
+
+pub fn rows(db: &Connection, sql: &str, args: impl Params) -> Result<Vec<Value>> {
+    let mut stmt = db.prepare(sql)?;
+    let names: Vec<String> = stmt.column_names().map(String::from).collect();
+    let results = stmt.query_map(args, |r| {
+        let mut item = json!({});
+        for (i, key) in names.iter().enumerate() {
+            item[key] = match r.get_ref(i)? {
+                ValueRef::Null => Value::Null,
+                ValueRef::Integer(n) => json!(n),
+                ValueRef::Real(n) => json!(n),
+                ValueRef::Text(s) => json!(String::from_utf8_lossy(s)),
+                ValueRef::Blob(_) => Value::Null,
+            }
+        }
+        Ok(item)
+    })?;
+    Ok(results.collect::<Result<_, _>>()?)
+}
+
+#[derive(Deserialize)]
+pub struct Task {
+    id: Option<i64>,
+    title: String,
+    project: String,
+    notes: String,
+    minutes: i64,
+    due: Option<String>,
+    #[serde(default)]
+    priority: bool,
+    #[serde(default)]
+    decision: bool,
+    external_id: Option<String>,
+    source: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum Command {
+    Read,
+    Save {
+        task: Task,
+    },
+    Import {
+        tasks: Vec<Task>,
+    },
+    Project {
+        name: String,
+        paused: bool,
+        outcome: String,
+        status: String,
+        evidence: String,
+    },
+    Capacity {
+        minutes: Option<i64>,
+    },
+    Decide {
+        id: i64,
+        answer: String,
+    },
+    Action {
+        id: i64,
+        action: String,
+    },
+    Rate {
+        id: i64,
+        review: String,
+        problem: Option<String>,
+    },
+}
+#[derive(Deserialize)]
+pub struct Request {
+    revision: Option<i64>,
+    #[serde(flatten)]
+    command: Command,
+}
+
+fn save(db: &Connection, t: Task, import: bool) -> Result<usize> {
+    ensure!(t.notes.len() <= 50000, "Notes too long");
+    if let Some(id) = t.id {
+        ensure!(!import, "Invalid import");
+        return Ok(db.execute(
+            "UPDATE task SET title=?1,project=?2,notes=?3,minutes=?4,due=?5,priority=?6,
+                source=CASE WHEN source='Suggestion' THEN 'Local' ELSE source END,
+                decision=CASE WHEN done IS NULL THEN ?7 ELSE decision END,
+                started=CASE WHEN (SELECT paused FROM project WHERE name=?2) THEN NULL ELSE started END
+             WHERE id=?8",
+            params![t.title.trim(),t.project,t.notes,t.minutes,t.due,t.priority,t.decision,id],
+        )?);
+    }
+    let source = if import {
+        "Google Tasks"
+    } else {
+        t.source.as_deref().unwrap_or("Local")
+    };
+    ensure!(
+        !import || t.external_id.as_ref().is_some_and(|s| !s.is_empty()),
+        "Missing task identifier"
+    );
+    Ok(db.execute("INSERT INTO task(title,project,notes,minutes,due,priority,decision,source,external_id) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(external_id) DO NOTHING",
+        params![t.title.trim(),t.project,t.notes,t.minutes,t.due,t.priority,t.decision,source,if import {t.external_id} else {None}])?)
+}
+
+fn record(
+    db: &Connection,
+    day: &str,
+    id: i64,
+    review: Option<&str>,
+    problem: Option<&str>,
+    response: Option<&str>,
+) -> Result<()> {
+    let count=db.execute("INSERT INTO interaction(id,day,project,policy,role,kind,prompt,rationale,delivery,review,problem,response)
+        SELECT ?1,?2,project,'v1','chief_of_staff',CASE WHEN decision THEN 'decision' ELSE 'action' END,title,?3,'requested',?4,?5,?6 FROM task WHERE id=?7
+        ON CONFLICT(id) DO UPDATE SET review=coalesce(excluded.review,review), problem=CASE WHEN excluded.review IS NULL THEN problem ELSE excluded.problem END,response=coalesce(excluded.response,response)",
+        params![format!("{day}/{id}"),day,reason_for(db,day,id)?,review,problem,response,id])?;
+    ensure!(count == 1, "Unknown task");
+    Ok(())
+}
+
+fn queue(db: &Connection, day: &str) -> Result<Vec<Value>> {
+    let cap: Option<i64> = db
+        .query_row("SELECT capacity FROM plan WHERE checked=?", [day], |r| {
+            r.get(0)
+        })
+        .optional()?
+        .flatten();
+    rows(
+        db,
+        include_str!("queue.sql"),
+        named_params! {":today":day,":capacity":cap},
+    )
+}
+
+fn reason_for(db: &Connection, day: &str, id: i64) -> Result<String> {
+    Ok(queue(db, day)?
+        .iter()
+        .find(|t| t["id"] == id)
+        .and_then(|t| t["reason"].as_str())
+        .unwrap_or_default()
+        .into())
+}
+
+#[derive(Debug)]
+pub struct RevisionConflict;
+
+impl std::fmt::Display for RevisionConflict {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Plan has changed")
+    }
+}
+
+impl std::error::Error for RevisionConflict {}
+
+pub fn handle(db: &mut Connection, request: Request) -> Result<Value> {
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let (day,week,revision):(String,String,i64)=tx.query_row("SELECT date('now','localtime'),date('now','localtime','-6 days','weekday 1'),revision FROM plan",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
+    let mut added = 0;
+    if !matches!(request.command, Command::Read) {
+        ensure!(request.revision == Some(revision), RevisionConflict);
+        tx.execute("UPDATE plan SET revision=revision+1", [])?;
+    }
+    match request.command {
+        Command::Read => (),
+        Command::Save { task } => {
+            ensure!(save(&tx, task, false)? == 1, "Unknown task");
+        }
+        Command::Import { tasks } => {
+            for t in tasks {
+                added += save(&tx, t, true)?;
+            }
+        }
+        Command::Project {
+            name,
+            paused,
+            outcome,
+            status,
+            evidence,
+        } => {
+            ensure!(name == name.trim(), "Invalid name");
+            tx.execute("INSERT INTO project(name,paused) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET paused=excluded.paused",params![name,paused])?;
+            let name: String =
+                tx.query_row("SELECT name FROM project WHERE name=?", [name], |r| {
+                    r.get(0)
+                })?;
+            if paused {
+                tx.execute("UPDATE task SET started=NULL WHERE project=?", [&name])?;
+            }
+            if outcome.trim().is_empty() {
+                tx.execute(
+                    "DELETE FROM goal WHERE week=? AND project=?",
+                    params![week, name],
+                )?;
+            } else {
+                tx.execute(
+                    "INSERT OR REPLACE INTO goal VALUES(?,?,?,?,?)",
+                    params![
+                        week,
+                        name,
+                        outcome,
+                        if paused { "paused" } else { &status },
+                        evidence
+                    ],
+                )?;
+            }
+        }
+        Command::Capacity { minutes } => {
+            ensure!(
+                minutes.is_none_or(|m| (1..=1440).contains(&m)),
+                "Invalid time"
+            );
+            tx.execute(
+                "UPDATE plan SET capacity=?,checked=?",
+                params![minutes, day],
+            )?;
+        }
+        Command::Rate {
+            id,
+            review,
+            problem,
+        } => {
+            record(&tx, &day, id, Some(&review), problem.as_deref(), None)?;
+        }
+        Command::Decide { id, answer } => {
+            ensure!(!answer.trim().is_empty(), "Decision required");
+            let updated=tx.execute("UPDATE task SET answer=?,done=datetime('now','localtime'),started=NULL,deferred=NULL WHERE id=? AND decision AND done IS NULL",params![answer.trim(),id])?;
+            ensure!(updated == 1, "Decision unavailable");
+        }
+        Command::Action { id, action } => {
+            let sql = match action.as_str() {
+                "start" => {
+                    record(&tx, &day, id, None, None, Some("accepted"))?;
+                    tx.execute("UPDATE task SET started=NULL WHERE started IS NOT NULL", [])?;
+                    "UPDATE task SET started=unixepoch(),deferred=NULL WHERE id=? AND done IS NULL AND project IN (SELECT name FROM project WHERE NOT paused)"
+                }
+                "pause" => "UPDATE task SET started=NULL WHERE id=?",
+                "later" => {
+                    record(&tx, &day, id, None, None, Some("deferred"))?;
+                    "UPDATE task SET deferred=date('now','localtime','+1 day'),started=NULL WHERE id=? AND done IS NULL"
+                }
+                "restore" => "UPDATE task SET deferred=NULL,done=NULL WHERE id=?",
+                "done" => {
+                    "UPDATE task SET done=datetime('now','localtime'),started=NULL,deferred=NULL WHERE id=? AND done IS NULL AND NOT decision"
+                }
+                "delete" => "DELETE FROM task WHERE id=?",
+                _ => anyhow::bail!("Unknown action"),
+            };
+            ensure!(tx.execute(sql, [id])? == 1, "Task unavailable");
+        }
+    }
+    let state = json!({
+        "added":added,"day":day,"week":week,
+        "plan":rows(&tx,"SELECT * FROM plan",[])?[0],
+        "projects":rows(&tx,"SELECT p.*,g.outcome,g.status,g.evidence FROM project p LEFT JOIN goal g ON g.project=p.name AND g.week=? ORDER BY p.rowid",[&week])?,
+        "tasks":queue(&tx,&day)?,
+        "ratings":rows(&tx,"SELECT id,review,problem FROM interaction WHERE day=?",[&day])?,
+        "reviews":rows(&tx,"SELECT * FROM manager_review ORDER BY week DESC LIMIT 12",[])?,
+        "progress":rows(&tx,"SELECT * FROM weekly_progress ORDER BY week DESC LIMIT 12",[])?,
+        "proposals":rows(&tx,"SELECT * FROM proposed_change WHERE week=?",[&week])?
+    });
+    tx.commit()?;
+    Ok(state)
+}
+
+#[cfg(test)]
+mod tests;

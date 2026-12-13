@@ -1,0 +1,5 @@
+/target/
+/.gotham/
+.DS_Store
+/dist/
+/node_modules/
