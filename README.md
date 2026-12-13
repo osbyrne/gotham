@@ -1,6 +1,26 @@
 # Gotham
 
-Gotham should make it easier to choose what deserves my attention and keep several projects moving in parallel. Its first screen should answer “What’s the next decision to make or thing to do?” Everything here is a working proposal. The only runnable piece so far is the [manager metrics experiment](experiments/manager/metrics.sql).
+Gotham helps me choose what deserves my attention and keep several projects moving in parallel. Its first screen answers “What’s the next decision to make or thing to do?”
+
+## Local prototype
+
+Install dependencies with `bun install --frozen-lockfile`. On macOS, run `bun run dev` for the Tauri desktop app with Vite live reload. Run `bun run desktop` to package `target/release/bundle/macos/Gotham.app`. Both Rust packages share the workspace lockfile and target directory. The desktop app calls the Rust library through Tauri commands. The shared navigation and toolbar use Effect UI and StyleX. The existing page views still use JavaScript and CSS.
+
+For browser access, run `bun run start` and open [Gotham](http://127.0.0.1:4781). This builds the frontend into `dist` and starts Axum. Rebuild with `bun run build` after frontend edits and refresh the browser. Use `GOTHAM_PORT` to change the browser server port or `GOTHAM_DATA` to choose another data directory in either mode.
+
+The Rust server binds to IPv4 loopback only. Tasks, answers, project outcomes and ratings live in `~/.gotham/gotham.sqlite` by default. Keep that folder private. It is an ordinary SQLite database. This prototype has no login or remote access and should stay on loopback. Nothing is scheduled at login.
+
+- **Today** starts with four editable suggestions. Set your available time to reorder the queue. An active focus stays first. Due and priority work outrank time fit. Within a tier, personal inputs precede starter suggestions, stalled projects get a boost, and less recently completed projects win ties. Focus time shows the current session. Tomorrow hides a task until the next local day.
+- **Tasks** lets you add, search, complete and restore work. Select “This needs a decision” to record an answer and its reasoning at completion. Search those answers under Decisions. The Google Tasks importer accepts JSON with an `items` array of tasks or lists containing tasks, or a top-level array. It copies open tasks into one selected project with a 30-minute estimate. Existing IDs are skipped. There is no live Google connection or write-back.
+- **Projects** lets you pause work and record an outcome for the current Monday–Sunday week. Advanced and reached outcomes require evidence. A task completion alone does not count as a verified outcome.
+- **Library** reads local Git branches from checkouts up to four levels below `~/code`, plus local Codex, T3 Code, OpenCode and Claude Code metadata. It reads session titles or filenames and paths, with no transcript analysis. Sources can overlap. Database layouts are version-dependent. Load GitHub reads repository metadata using your signed-in `gh` CLI. Results stay in the page until you create a task from one.
+- **Review** tracks recorded interactions and feedback separately from project progress. Ratings are editable per task per local day. The same issue reported on two days in a week suggests a change. The prototype uses explicit rules, with no external model calls, notifications or automatic changes to those rules.
+
+Run `bun run check`, `cargo test --workspace --locked` and `cargo clippy --workspace --locked --all-targets -- -D warnings`. For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run dev`. The app bundles [Geist](web/public/geist-LICENSE) and a subset of [Lucide](web/public/lucide-LICENSE) locally.
+
+## Product direction
+
+The sections below describe the intended manager, including capabilities beyond the local prototype.
 
 ## What the manager does
 
