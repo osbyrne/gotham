@@ -1,8 +1,14 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Effect } from "effect";
 
 type Endpoint = "plan" | "library" | "github";
 
 async function request(endpoint: Endpoint, input?: unknown) {
+  if (isTauri()) {
+    return invoke(endpoint === "library" ? "local_library" : endpoint, {
+      input,
+    });
+  }
   const response = await fetch("/api/" + endpoint, {
     headers: { "X-Gotham": "1", "Content-Type": "application/json" },
     method: input ? "POST" : "GET",

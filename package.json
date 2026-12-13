@@ -3,17 +3,22 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "tauri dev",
+    "ui": "vite",
     "build": "vite build",
+    "desktop": "tauri build",
     "start": "bun run build && cargo run --locked",
     "check": "tsc --noEmit",
     "test": "cargo test --locked"
   },
   "dependencies": {
     "@stylexjs/stylex": "0.19.2",
+    "@tauri-apps/api": "2",
     "effect": "4.2.1"
   },
   "devDependencies": {
     "@stylexjs/unplugin": "0.19.2",
+    "@tauri-apps/cli": "2",
     "@types/bun": "^1.4.5",
     "prettier": "^3.10.2",
     "typescript": "6",
