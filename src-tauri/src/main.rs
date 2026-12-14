@@ -64,7 +64,8 @@ fn main() {
             plan,
             local_library,
             github,
-            activity::activity
+            activity::activity,
+            activity::accessibility_settings
         ]);
     #[cfg(not(target_os = "macos"))]
     let builder = builder.invoke_handler(tauri::generate_handler![plan, local_library, github]);

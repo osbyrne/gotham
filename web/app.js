@@ -267,8 +267,9 @@ async function refreshActivity(action = "read") {
           data.enabled ? "pause" : "start",
         ),
       ) +
-      `<div class="tools">${toggle("titles", data.titles, "Window titles")}${toggle("login", data.login, "Open at login")}${btn("capture", "Clear history", "link", "clear")}</div>
- <p>${data.titles && !data.trusted ? "Allow Gotham in System Settings → Privacy & Security → Accessibility to record titles. " : ""}Idle after two minutes without input. Closing this window keeps Gotham running.</p>
+      `<div class="tools">${toggle("titles", data.titles, "Window titles")}
+ ${data.titles && !data.trusted ? btn("accessibility", "Open System Settings", "secondary") : ""}
+ ${toggle("login", data.login, "Open at login")}${btn("capture", "Clear history", "link", "clear")}</div>
  <div class="tools">${offset > -30 ? btn("day", "←", "icon", "-1", "Previous day") : ""}<strong>${stamp}</strong>${offset < 0 ? btn("day", icon("chevron-right"), "icon", "1", "Next day") + btn("day", "Today", "link", "0") : ""}</div>
  <div class="stats">${[
    ["Active", elapsed(active)],
@@ -578,6 +579,9 @@ document.addEventListener("click", (e) => {
       offset = id ? Math.max(-30, Math.min(0, offset + id)) : 0;
       limit = 60;
       refreshActivity();
+      break;
+    case "accessibility":
+      invoke("accessibility_settings").catch((error) => toast(String(error)));
       break;
     case "capture":
       if (key === "more") {

@@ -30,6 +30,11 @@ static NSString *focusedTitle(pid_t pid) {
 
 bool titles_available(void) { return AXIsProcessTrusted(); }
 
+bool open_accessibility_settings(void) {
+    NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"];
+    return [NSWorkspace.sharedWorkspace openURL:url];
+}
+
 void sample_activity(bool titles, void *out, void (*receive)(void *, const char *, const char *, const char *, const char *)) {
     @autoreleasepool {
         NSDictionary *session = CFBridgingRelease(CGSessionCopyCurrentDictionary());

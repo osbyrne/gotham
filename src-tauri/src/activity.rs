@@ -34,6 +34,7 @@ unsafe extern "C" {
         ),
     );
     fn titles_available() -> bool;
+    fn open_accessibility_settings() -> bool;
     fn login_item(change: i32) -> i32;
 }
 
@@ -209,6 +210,13 @@ extern "C" fn notify(event: i32) {
     if let Some(tx) = SIGNAL.get() {
         let _ = tx.send(event);
     }
+}
+
+#[tauri::command]
+pub fn accessibility_settings() -> Result<(), &'static str> {
+    unsafe { open_accessibility_settings() }
+        .then_some(())
+        .ok_or("Could not open Accessibility settings.")
 }
 
 #[tauri::command(async)]
