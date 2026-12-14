@@ -1,9 +1,12 @@
 :root {
   color-scheme: light dark;
-  font: 14px/1.4 system-ui;
+  font:
+    14px/1.4 Arial,
+    sans-serif;
   --line: color-mix(in srgb, CanvasText 18%, Canvas);
 }
 body {
+  font: inherit;
   width: 334px;
   margin: 16px;
 }

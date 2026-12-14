@@ -26,7 +26,7 @@ Packaging the Mac app requires Xcode 26 or newer. On macOS 26 or newer, open the
 
 Edit [the hourglass SVG](web/public/gotham.svg) and run `sh scripts/icons.sh` to regenerate the app, menu bar and browser extension icons. Rebuild the desktop and extension packages after regenerating them.
 
-Run `bun run check`, `cargo test --workspace --locked` and `cargo clippy --workspace --locked --all-targets -- -D warnings`. For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run dev`. The app bundles [Geist](web/public/geist-LICENSE) and a subset of [Lucide](web/public/lucide-LICENSE) locally.
+Run `bun run check`, `cargo test --workspace --locked` and `cargo clippy --workspace --locked --all-targets -- -D warnings`. For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run dev`. The app uses Arial and bundles a subset of [Lucide](web/public/lucide-LICENSE) locally.
 
 ## Chrome extension
 

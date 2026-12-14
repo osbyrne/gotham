@@ -1,9 +1,3 @@
-@font-face {
-  font-family: Geist;
-  src: url("/geist.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
 :root {
   color-scheme: light dark;
   --surface: #fff;
@@ -17,7 +11,7 @@
   --backdrop: #0005;
   --side: 242px;
   background: var(--surface);
-  font-family: Geist, system-ui, sans-serif;
+  font-family: Arial, sans-serif;
   color: var(--ink);
   font-size: 14px;
   line-height: 1.55;
