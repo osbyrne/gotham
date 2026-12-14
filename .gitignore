@@ -4,3 +4,6 @@
 /dist/
 /node_modules/
 /browser-dist/
+/browser-dist-dev/
+/.wxt/
+/.output/

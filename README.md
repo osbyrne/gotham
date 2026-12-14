@@ -20,7 +20,9 @@ Run `bun run check`, `cargo test --workspace --locked` and `cargo clippy --works
 
 ## Chrome extension
 
-Run `bun run extension` after installing dependencies. At `chrome://extensions`, enable Developer mode, choose Load unpacked and select `browser-dist`. Reload the extension there after rebuilding.
+Run `bun run extension` to build with WXT after installing dependencies. At `chrome://extensions`, enable Developer mode, choose Load unpacked and select `browser-dist`. Reload the extension there after rebuilding.
+
+Use `bun run extension:dev` for WXT live reload in a development browser. Run `bun run extension:zip` to build a versioned Chrome archive in `.output`.
 
 Start an updated Gotham instance and choose one destination in the popup.
 

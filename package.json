@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "extension": "bun build extension/popup.ts extension/worker.ts --outdir browser-dist --target browser && cp extension/manifest.json extension/popup.html extension/popup.css browser-dist/",
+    "extension": "wxt build",
+    "extension:dev": "wxt",
+    "extension:zip": "wxt zip",
     "dev": "tauri dev",
     "ui": "vite",
     "build": "vite build",
@@ -24,6 +26,7 @@
     "@types/chrome": "^0.3.10",
     "prettier": "^3.10.2",
     "typescript": "6",
-    "vite": "8"
+    "vite": "8",
+    "wxt": "^0.21.5"
   }
 }

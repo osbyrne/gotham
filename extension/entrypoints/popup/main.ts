@@ -4,7 +4,7 @@ import {
   settings,
   type Connection,
   type Summary,
-} from "./bridge";
+} from "../../bridge";
 
 const element = (id: string) => document.getElementById(id)!;
 const field = (id: string) => element(id) as HTMLInputElement;
