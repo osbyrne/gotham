@@ -194,11 +194,11 @@ impl Recorder {
     fn report(&self, day: i64, until: i64) -> Result<Value> {
         let (enabled, titles) = self.settings()?;
         let mut query = self.db.prepare(
-            "SELECT start,end,kind,app,title FROM events WHERE end>=? AND start<? ORDER BY id DESC",
+            "SELECT start,end,kind,app,bundle,title FROM events WHERE end>=? AND start<? ORDER BY id DESC",
         )?;
         let events=query.query_map([day,until],|r|Ok(json!({
             "start":r.get::<_,i64>(0)?,"end":r.get::<_,i64>(1)?,"kind":r.get::<_,String>(2)?,
-            "app":r.get::<_,String>(3)?,"title":r.get::<_,String>(4)?
+            "app":r.get::<_,String>(3)?,"bundle":r.get::<_,String>(4)?,"title":r.get::<_,String>(5)?
         })))?.collect::<Result<Vec<_>>>()?;
         Ok(json!({"enabled":enabled,"titles":titles,"events":events,"failed":self.failed}))
     }
@@ -226,7 +226,7 @@ pub fn activity(
     day: i64,
     until: i64,
 ) -> Result<Value, &'static str> {
-    if !(1..=90000).contains(&until.saturating_sub(day)) {
+    if !(1..=691200).contains(&until.saturating_sub(day)) {
         return Err("Invalid date");
     }
     let error = "Activity storage unavailable";

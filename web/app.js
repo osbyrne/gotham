@@ -1,5 +1,16 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { dayBounds, totals, elapsed } from "./activity";
+import {
+  CATEGORIES,
+  buildDayTimeline,
+  dayOffsetFromToday,
+  emptyCategoryTotals,
+  formatRange,
+  fromLocalDateTimeInput,
+  parseSleepImport,
+  rangeDays,
+  toLocalDateTimeInput,
+} from "./calendar";
 import { api } from "./api";
 import { pages } from "./navigation";
 if (import.meta.env.DEV) import("virtual:stylex:runtime");
@@ -31,7 +42,14 @@ let state,
   github = false,
   busy = false,
   toastTimer,
-  limit = 60;
+  limit = 60,
+  calMode = "day",
+  calOffset = 0,
+  calCategory = "",
+  calBlocks = [],
+  calScrolled = false,
+  calRequest = 0,
+  calData = null;
 const project = (name) => state.projects.find((p) => p.name === name);
 const badge = (name) => `<span class="badge">${esc(name)}</span>`;
 const openTasks = () =>
@@ -107,10 +125,20 @@ function render() {
     scope,
   });
   $("gotham-toolbar").page = page;
-  $("#view").innerHTML = { now, tasks, projects, library, review, activity }[
-    page
-  ]();
+  if (page !== "calendar") calScrolled = false;
+  $("#view").innerHTML = {
+    now,
+    tasks,
+    calendar,
+    projects,
+    library,
+    review,
+    activity,
+    health,
+  }[page]();
+  if (page === "calendar") refreshCalendar();
   if (page === "activity") refreshActivity();
+  if (page === "health") refreshHealth();
   if (page === "library" && !loaded) loadLibrary();
   if (page === "tasks" || page === "library") list();
   tick();
@@ -195,6 +223,414 @@ function tasks() {
     `<div class="tools">${["Open", "Tomorrow", "Decisions", "Completed", "All"].map((f) => btn("filter", f, filter === f ? "chip chosen" : "chip", f)).join("")}${search()}</div><div id="results"></div>`
   );
 }
+function calendar() {
+  return '<div id="calendar-view"><p class="empty">Loading calendar…</p></div>';
+}
+
+const HOUR_PX = 48;
+const categoryMeta = (id) =>
+  CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
+
+async function refreshCalendar() {
+  const request = ++calRequest;
+  const grid = $("#cal-grid");
+  const prevScrollTop = grid && calScrolled ? grid.scrollTop : null;
+  const range = rangeDays(calMode, calOffset);
+  const nowSec = Math.floor(Date.now() / 1000);
+  try {
+    const calRes = await api("calendar", {
+      op: "read",
+      start: range.start,
+      end: range.end,
+    });
+    let macEvents = [];
+    let macEnabled = false;
+    const hasMacActivity = isTauri() && navigator.platform.startsWith("Mac");
+    if (
+      hasMacActivity &&
+      range.start >= nowSec - 32 * 86400 &&
+      range.start < nowSec
+    ) {
+      try {
+        const act = await invoke("activity", {
+          action: "read",
+          day: range.start,
+          until: range.end,
+        });
+        macEvents = act.events || [];
+        macEnabled = !!act.enabled;
+      } catch {
+        macEvents = [];
+      }
+    }
+    if (page !== "calendar" || request !== calRequest) return;
+
+    const timelines = range.days.map((d) =>
+      buildDayTimeline({
+        day: d.day,
+        until: d.until,
+        nowSec,
+        entries: calRes.entries || [],
+        activeFocus: calRes.active_focus || null,
+        macEvents,
+        browserSamples: calRes.browser_samples || [],
+      }),
+    );
+
+    const totals = emptyCategoryTotals();
+    let knownSeconds = 0,
+      unknownSeconds = 0,
+      sleepSeconds = 0;
+    for (const t of timelines) {
+      knownSeconds += t.knownSeconds;
+      unknownSeconds += t.unknownSeconds;
+      sleepSeconds += t.sleepSeconds;
+      for (const c of CATEGORIES) {
+        totals[c.id] += t.totalsByCategory[c.id];
+      }
+    }
+
+    calData = {
+      range,
+      timelines,
+      totals,
+      knownSeconds,
+      unknownSeconds,
+      sleepSeconds,
+      nowSec,
+      hasMacActivity,
+      macEnabled,
+    };
+    renderCalendar(prevScrollTop);
+  } catch (error) {
+    if (page === "calendar") {
+      if ($("#calendar-view"))
+        $("#calendar-view").textContent = "Calendar unavailable.";
+      toast(error.message || String(error));
+    }
+  }
+}
+
+function renderCalendar(restoreScrollTop = null) {
+  if (page !== "calendar" || !calData) return;
+  const {
+    timelines,
+    totals,
+    knownSeconds,
+    unknownSeconds,
+    sleepSeconds,
+    nowSec,
+    hasMacActivity,
+    macEnabled,
+  } = calData;
+
+  calBlocks = [];
+  const totalElapsed = knownSeconds + unknownSeconds;
+  const unknownPct =
+    totalElapsed > 0 ? Math.round((unknownSeconds / totalElapsed) * 100) : 0;
+
+  const first = timelines[0];
+  const last = timelines[timelines.length - 1];
+  const rangeLabel =
+    timelines.length === 1
+      ? first.date.toLocaleDateString("en-US", {
+          weekday: "long",
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })
+      : `${first.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })} - ${last.date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+
+  const sourceNote = hasMacActivity
+    ? macEnabled
+      ? "Mac capture, focus sessions, browser and manual logs"
+      : "Focus sessions, browser and manual logs · Mac capture paused"
+    : "Focus sessions, browser samples and manual logs";
+
+  const hoursHtml = Array.from({ length: 24 }, (_, h) => {
+    const label = `${String(h).padStart(2, "0")}:00`;
+    return `<div class="cal-hour">${label}</div>`;
+  }).join("");
+
+  const todayIso = dayOffsetFromToday(new Date()) === 0
+    ? rangeDays("day", 0).days[0].iso
+    : "";
+
+  const headCols = timelines
+    .map((t) => {
+      const isToday = t.iso === todayIso;
+      const dayTitle = t.date.toLocaleDateString("en-US", {
+        weekday: "short",
+        day: "numeric",
+      });
+      return calMode === "week"
+        ? `<button type="button" class="cal-day-head ${isToday ? "today" : ""}" data-op="cal-pick-day" data-id="${dayOffsetFromToday(t.date)}">${esc(dayTitle)}</button>`
+        : `<div class="cal-day-head ${isToday ? "today" : ""}">${esc(
+            t.date.toLocaleDateString("en-US", {
+              weekday: "long",
+              month: "short",
+              day: "numeric",
+            }),
+          )}</div>`;
+    })
+    .join("");
+
+  const dayColumns = timelines
+    .map((t, dayIdx) => {
+      const slots = Array.from({ length: 24 }, (_, h) =>
+        `<button type="button" class="cal-slot" data-op="cal-slot" data-id="${dayIdx}:${h}" aria-label="Log activity at ${String(h).padStart(2, "0")}:00 on ${esc(t.iso)}"></button>`,
+      ).join("");
+
+      const blocksHtml = t.blocks
+        .map((b) => {
+          const idx = calBlocks.length;
+          calBlocks.push(b);
+          const top = ((b.start - t.day) / 3600) * HOUR_PX;
+          const rawHeight = ((b.end - b.start) / 3600) * HOUR_PX;
+          const height = Math.max(4, rawHeight);
+          const dimmed = calCategory && b.category !== calCategory;
+          const dur = elapsed(b.end - b.start);
+          const rangeText = formatRange(b.start, b.end);
+          const showTitle = height >= 20;
+          const showSub = height >= 38 && (b.subtitle || b.notes);
+          const tip = `${categoryMeta(b.category).label}: ${b.title} (${rangeText}, ${dur})${b.subtitle ? " · " + b.subtitle : ""}`;
+          return `<button type="button" class="cal-block cat-${b.category}${dimmed ? " dimmed" : ""}${height < 18 ? " tiny" : ""}" data-op="cal-block" data-id="${idx}" style="top:${top.toFixed(1)}px;height:${height.toFixed(1)}px" title="${esc(tip)}" aria-label="${esc(tip)}">${
+            showTitle
+              ? `<span class="cal-block-head"><strong>${esc(b.title)}</strong><small>${esc(dur)}</small></span>`
+              : ""
+          }${showSub ? `<small class="cal-block-sub">${esc(b.subtitle || b.notes)}</small>` : ""}</button>`;
+        })
+        .join("");
+
+      const nowLine =
+        nowSec >= t.day && nowSec < t.until
+          ? `<div class="cal-now" style="top:${(((nowSec - t.day) / 3600) * HOUR_PX).toFixed(1)}px" aria-hidden="true"></div>`
+          : "";
+
+      return `<div class="cal-col" style="height:${24 * HOUR_PX}px">${slots}${blocksHtml}${nowLine}</div>`;
+    })
+    .join("");
+
+  const dayListHtml =
+    calMode === "day"
+      ? `<div class="cal-list"><h3>Day log</h3>${
+          calBlocks
+            .filter((b) => !calCategory || b.category === calCategory)
+            .map((b) => {
+              const idx = calBlocks.indexOf(b);
+              const meta = categoryMeta(b.category);
+              return `<button type="button" class="cal-list-row" data-op="cal-block" data-id="${idx}">
+                <span class="cal-dot cat-dot-${b.category}"></span>
+                <div class="cal-list-main">
+                  <strong>${esc(b.title)}</strong>
+                  <small>${esc(formatRange(b.start, b.end))} · ${esc(meta.shortLabel)}${b.subtitle ? " · " + esc(b.subtitle) : ""}</small>
+                </div>
+                <small>${b.category === "unknown" ? "Log" : esc(elapsed(b.end - b.start))}</small>
+              </button>`;
+            })
+            .join("") || '<p class="empty">No blocks match this filter.</p>'
+        }</div>`
+      : "";
+
+  const legendHtml = `<div class="cal-legend">${CATEGORIES.map(
+    (c) =>
+      `<button type="button" class="cal-pill ${calCategory === c.id ? "chosen" : ""}" data-op="cal-cat" data-id="${c.id}">
+        <span class="cal-dot cat-dot-${c.id}"></span>
+        <span>${esc(c.shortLabel)}</span>
+        <small>${totals[c.id] ? esc(elapsed(totals[c.id])) : "0m"}</small>
+      </button>`,
+  ).join("")}</div>`;
+
+  const gridHtml = `<div class="cal-shell ${calMode}">
+    <div class="cal-head" style="--cols:${timelines.length}"><div class="cal-corner"></div>${headCols}</div>
+    <div id="cal-grid" class="cal-grid" style="--cols:${timelines.length}">
+      <div class="cal-hours">${hoursHtml}</div>
+      ${dayColumns}
+    </div>
+  </div>`;
+
+  $("#view").innerHTML =
+    title(
+      "Calendar",
+      sourceNote,
+      `<div class="buttons">
+        ${hasMacActivity && !macEnabled ? btn("page", "Start Mac capture", "secondary", "activity") : ""}
+        ${btn("cal-sleep-import", icon("moon", 16) + " Import sleep", "secondary")}
+        ${btn("cal-new", icon("plus", 16) + " Log activity", "primary")}
+      </div>`,
+    ) +
+    `<div class="tools">
+      ${btn("cal-mode", "Day", calMode === "day" ? "chip chosen" : "chip", "day")}
+      ${btn("cal-mode", "Week", calMode === "week" ? "chip chosen" : "chip", "week")}
+      <span class="cal-nav-group">
+        ${btn("cal-nav", icon("chevron-left", 16), "icon", "-1", "Previous")}
+        <strong>${esc(rangeLabel)}</strong>
+        ${btn("cal-nav", icon("chevron-right", 16), "icon", "1", "Next")}
+        ${calOffset !== 0 ? btn("cal-nav", "Today", "link", "0") : ""}
+      </span>
+    </div>
+    <div class="stats">
+      <section class="panel"><small>Logged</small><h2>${knownSeconds ? esc(elapsed(knownSeconds)) : "0m"}</h2><small>${timelines.length === 1 ? "Accounted today" : "Across " + timelines.length + " days"}</small></section>
+      <section class="panel"><small>Unknown</small><h2>${unknownSeconds ? esc(elapsed(unknownSeconds)) : "0m"}</h2><small>${totalElapsed > 0 ? unknownPct + "% of elapsed time" : "Future range"}</small></section>
+      <section class="panel"><small>Sleep</small><h2>${sleepSeconds ? esc(elapsed(sleepSeconds)) : "Not logged"}</h2><small>${sleepSeconds ? "Sleep recorded" : "Log or import JSON"}</small></section>
+    </div>
+    ${legendHtml}
+    ${calMode === "day" ? `<div class="cal-day-split">${gridHtml}${dayListHtml}</div>` : gridHtml}`;
+
+  const renderedGrid = $("#cal-grid");
+  if (renderedGrid) {
+    if (restoreScrollTop !== null) {
+      renderedGrid.scrollTop = restoreScrollTop;
+    } else if (!calScrolled) {
+      const targetHour =
+        calOffset === 0 ? Math.min(Math.max(6, new Date().getHours() - 2), 18) : 7;
+      renderedGrid.scrollTop = targetHour * HOUR_PX;
+      calScrolled = true;
+    }
+  }
+}
+
+function calendarEntryModal(initial = {}) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const defaultStart = initial.start_ts ?? nowSec - 3600;
+  const defaultEnd = initial.end_ts ?? nowSec;
+  const category = initial.category || "personal";
+  const categoryOptions = CATEGORIES.map(
+    (c) =>
+      `<option value="${c.id}" ${c.id === category ? "selected" : ""}>${esc(c.label)}</option>`,
+  ).join("");
+  const projectOptions = `<option value="">None</option>${opts(
+    state.projects.map((p) => p.name),
+    initial.project || "",
+  )}`;
+  modal(
+    initial.id ? "Edit activity" : "Log activity",
+    `<label>Title<input autofocus name="title" required maxlength="300" value="${esc(initial.title || "")}" placeholder="What were you doing?"></label>
+     <div class="fields">
+       <label>Category<select name="category">${categoryOptions}</select></label>
+       <label>Project<select name="project">${projectOptions}</select></label>
+     </div>
+     <div class="fields">
+       <label>Start<input name="start" type="datetime-local" required value="${esc(toLocalDateTimeInput(defaultStart))}"></label>
+       <label>End<input name="end" type="datetime-local" required value="${esc(toLocalDateTimeInput(defaultEnd))}"></label>
+     </div>
+     <label>Notes<textarea name="notes" rows="3" maxlength="12000">${esc(initial.notes || "")}</textarea></label>`,
+    initial.id ? "Save" : "Log activity",
+    async (data) => {
+      const titleText = data.title.trim();
+      if (!titleText) throw Error("Enter a title.");
+      const start_ts = fromLocalDateTimeInput(data.start);
+      const end_ts = fromLocalDateTimeInput(data.end);
+      if (start_ts === null || end_ts === null || end_ts <= start_ts) {
+        throw Error("End time must be after start time.");
+      }
+      await api("calendar", {
+        op: "save",
+        entry: {
+          id: initial.id || null,
+          start_ts,
+          end_ts,
+          category: data.category,
+          title: titleText,
+          project: data.project || null,
+          notes: data.notes || "",
+        },
+      });
+      dialog.close();
+      toast(initial.id ? "Activity updated" : "Activity logged");
+      await refreshCalendar();
+    },
+    initial.id ? btn("cal-delete", "Delete", "danger", initial.id) : "",
+  );
+}
+
+function sleepImportModal() {
+  modal(
+    "Import sleep data",
+    `<p>Upload a JSON export or paste sleep intervals with <code>start</code> and <code>end</code> timestamps (ISO-8601 or Unix seconds/ms).</p>
+     <label>JSON file<input name="file" type="file" accept=".json,application/json"></label>
+     <label>Or paste JSON<textarea name="raw" rows="5" placeholder='[{"start":"2026-12-13T23:15:00Z","end":"2026-12-14T07:05:00Z"}]'></textarea></label>`,
+    "Import sleep",
+    async (data) => {
+      const fileText = data.file && data.file.size ? await data.file.text() : "";
+      const text = fileText || data.raw || "";
+      if (!text.trim()) throw Error("Choose a JSON file or paste sleep JSON.");
+      const entries = parseSleepImport(text);
+      const res = await api("calendar", { op: "import_sleep", entries });
+      dialog.close();
+      toast(
+        `Imported ${res.added} sleep interval${res.added === 1 ? "" : "s"}. Skipped ${res.skipped} duplicate${res.skipped === 1 ? "" : "s"}.`,
+      );
+      await refreshCalendar();
+    },
+  );
+}
+
+function openCalendarBlock(block) {
+  if (!block) return;
+  if (block.source === "gap") {
+    const startHour = new Date(block.start * 1000).getHours();
+    const duration = block.end - block.start;
+    const looksLikeSleep =
+      block.subtitle.includes("Mac asleep") ||
+      (duration >= 3 * 3600 && (startHour >= 21 || startHour <= 6));
+    calendarEntryModal({
+      start_ts: block.start,
+      end_ts: block.end,
+      category: looksLikeSleep ? "sleep" : "personal",
+      title: looksLikeSleep ? "Sleep" : "",
+    });
+    return;
+  }
+  if (block.editable && block.entryId) {
+    calendarEntryModal({
+      id: block.entryId,
+      start_ts: block.entryStartTs ?? block.start,
+      end_ts: block.entryEndTs ?? block.end,
+      category: block.category,
+      title: block.title,
+      project: block.project,
+      notes: block.notes,
+    });
+    return;
+  }
+  if (block.source === "live_focus") {
+    modal(
+      "Active focus session",
+      `<p><strong>${esc(block.title)}</strong></p>
+       <p>${esc(formatRange(block.start, block.end))} (${esc(elapsed(block.end - block.start))})</p>
+       <small>Currently running on Today. When you pause or complete it, the session stays logged here.</small>`,
+      "Go to Today",
+      () => {
+        dialog.close();
+        go("now");
+      },
+    );
+    return;
+  }
+  const breakdown = block.details
+    .map(
+      (d) =>
+        `<div class="record"><div>${esc(d.label)}</div><strong>${esc(elapsed(d.seconds))}</strong></div>`,
+    )
+    .join("");
+  modal(
+    block.title,
+    `<p>${esc(categoryMeta(block.category).label)} · ${esc(formatRange(block.start, block.end))} (${esc(elapsed(block.end - block.start))})</p>
+     <small>${block.source === "mac" ? "Recorded on this Mac" : "Recorded by Chrome extension"}</small>
+     ${breakdown ? `<div class="cal-breakdown">${breakdown}</div>` : ""}`,
+    "Override / Reclassify",
+    () => {
+      calendarEntryModal({
+        start_ts: block.start,
+        end_ts: block.end,
+        category: block.category === "unknown" ? "work" : block.category,
+        title: block.category === "unknown" ? block.details[0]?.label || "" : block.title,
+      });
+    },
+  );
+}
+
 function projects() {
   return (
     title(
@@ -307,12 +743,214 @@ setInterval(() => {
   if (page === "activity" && !document.hidden && !dialog.open && !busy)
     refreshActivity();
 }, 10000);
+setInterval(() => {
+  if (page === "calendar" && !document.hidden && !dialog.open && !busy)
+    refreshCalendar();
+}, 30000);
+setInterval(() => {
+  if (page === "health" && !document.hidden && !dialog.open && !busy)
+    refreshHealth();
+}, 15000);
 async function capture(action) {
   busy = true;
   try {
     await refreshActivity(action);
   } finally {
     busy = false;
+  }
+}
+
+let healthData = null,
+  healthRequest = 0,
+  showMobileKey = false;
+const mealPhotoCache = new Map();
+
+function health() {
+  return healthData ? renderHealth() : '<p id="health">Loading sleep and meal log…</p>';
+}
+
+function formatIsoTime(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return esc(iso);
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatIsoDayTime(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return esc(iso);
+  return d.toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatSleepDuration(minutes) {
+  const m = Math.max(0, Math.round(Number(minutes) || 0));
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return h ? `${h}h ${rem}m` : `${rem}m`;
+}
+
+function renderHealth() {
+  const data = healthData;
+  if (!data) return '<p id="health">Loading sleep and meal log…</p>';
+  const sched = data.sleep_schedule || {};
+  const today = data.today_nutrition || {};
+  const modeLabel = {
+    passive: "Passive",
+    audio_breathing: "Breathing",
+    manual: "Manual",
+  };
+  const sleepRows = (data.sleep_sessions || [])
+    .map((s) => {
+      const bpm =
+        s.avg_breathing_bpm != null
+          ? `${Number(s.avg_breathing_bpm).toFixed(1)} bpm`
+          : "";
+      const reg =
+        s.breathing_regularity != null
+          ? `${Math.round(Number(s.breathing_regularity) * 100)}% steady`
+          : "";
+      const pauses = s.pause_event_count
+        ? `${s.pause_event_count} pause${s.pause_event_count === 1 ? "" : "s"}`
+        : "";
+      const meta = [
+        modeLabel[s.mode] || s.mode,
+        bpm,
+        reg,
+        pauses,
+        s.disturbance_count ? `${s.disturbance_count} noise` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return `<div class="sleep-row">
+        <div>
+          <strong>${esc(formatIsoDayTime(s.started_at))} → ${esc(formatIsoTime(s.ended_at))}</strong>
+          <small>${esc(meta)}${s.notes ? " · " + esc(s.notes) : ""}</small>
+        </div>
+        <div class="inline">
+          <strong>${esc(formatSleepDuration(s.duration_minutes))}</strong>
+          ${btn("health-delete-sleep", icon("trash-2", 15), "icon", s.id, "Delete sleep session")}
+        </div>
+      </div>`;
+    })
+    .join("");
+
+  const mealRows = (data.meals || [])
+    .map((m) => {
+      const thumbSrc = isTauri()
+        ? mealPhotoCache.get(m.id) || ""
+        : `/api/meal-photo/${m.id}`;
+      const statusLabel =
+        m.status === "analyzed"
+          ? "Analyzed"
+          : m.status === "failed"
+            ? "Failed"
+            : "Pending";
+      const macros =
+        m.calories_kcal != null
+          ? `<div class="macro-row">
+              <span><strong>${m.calories_kcal}</strong> kcal</span>
+              <span>P ${Number(m.protein_g || 0).toFixed(1)}g</span>
+              <span>C ${Number(m.carbs_g || 0).toFixed(1)}g</span>
+              <span>F ${Number(m.fat_g || 0).toFixed(1)}g</span>
+              ${m.fiber_g != null ? `<span>Fiber ${Number(m.fiber_g).toFixed(1)}g</span>` : ""}
+            </div>`
+          : "";
+      const itemList = Array.isArray(m.items) && m.items.length
+        ? `<small>${m.items.map((it) => esc(`${it.name}${it.portion ? ` (${it.portion})` : ""}`)).join(" · ")}</small>`
+        : "";
+      return `<article class="panel meal-card">
+        <div class="meal-thumb-wrap">${
+          thumbSrc
+            ? `<img class="meal-thumb" src="${esc(thumbSrc)}" alt="Meal photo" loading="lazy">`
+            : `<div class="meal-thumb meal-thumb-empty" data-meal-thumb="${m.id}">${icon("utensils", 20)}</div>`
+        }</div>
+        <div class="meal-body">
+          <div class="between">
+            <strong>${esc(m.summary || m.note || "Meal entry")}</strong>
+            <span class="status-pill status-${esc(m.status)}">${statusLabel}</span>
+          </div>
+          <small>${esc(formatIsoDayTime(m.eaten_at))}${m.note && m.summary ? " · " + esc(m.note) : ""}${m.provider ? " · " + esc(m.provider) : ""}</small>
+          ${macros}
+          ${itemList}
+          ${m.error ? `<small class="warning">${esc(m.error)}</small>` : ""}
+          <div class="buttons">
+            ${btn("health-reanalyze", icon("refresh-cw", 14) + (m.status === "analyzed" ? " Re-analyze" : " Analyze"), "chip", m.id)}
+            ${btn("health-delete-meal", icon("trash-2", 14) + " Delete", "chip", m.id)}
+          </div>
+        </div>
+      </article>`;
+    })
+    .join("");
+
+  return (
+    title(
+      "Sleep & Meals",
+      data.vision_provider
+        ? `Vision analyzer · ${data.vision_provider}`
+        : "Vision analyzer not configured · photos stored locally as pending",
+      btn("health-refresh", icon("refresh-cw", 16) + " Refresh", "secondary"),
+    ) +
+    `<div class="stats">
+      <section class="panel"><small>Estimated bedtime</small><h2>${esc(sched.typical_bedtime || "—")}</h2><small>${sched.sample_count ? `${sched.sample_count} nights (14d)` : "No nights logged yet"}</small></section>
+      <section class="panel"><small>Estimated wake</small><h2>${esc(sched.typical_wake_time || "—")}</h2><small>${sched.avg_duration_minutes ? `Avg ${formatSleepDuration(sched.avg_duration_minutes)}` : "Passive + opt-in mic"}</small></section>
+      <section class="panel"><small>Today's nutrition</small><h2>${today.calories_kcal || 0} kcal</h2><small>${today.meal_count || 0} meal${today.meal_count === 1 ? "" : "s"} · P ${today.protein_g || 0}g · C ${today.carbs_g || 0}g · F ${today.fat_g || 0}g</small></section>
+    </div>
+    <div class="health-grid">
+      <section class="panel">
+        <div class="between"><h3>${icon("moon", 17)} Sleep schedule &amp; breathing</h3><small>${sched.avg_breathing_bpm != null ? `Avg ${sched.avg_breathing_bpm} bpm` : "On-device audio only"}</small></div>
+        ${sleepRows || '<p class="empty">No sleep sessions synced from Android yet.</p>'}
+      </section>
+      <section class="panel">
+        <div class="between"><h3>${icon("smartphone", 17)} Android pairing</h3><small>${esc(data.mobile_key_path || "~/.gotham/mobile.key")}</small></div>
+        <p>Use the NitroUI Android app with <code>adb reverse tcp:4781 tcp:4781</code> (or <code>http://10.0.2.2:4781</code> on the Android emulator).</p>
+        ${
+          data.mobile_key
+            ? `<div class="buttons">
+                ${btn("health-toggle-key", showMobileKey ? "Hide mobile key" : "Show mobile key", "chip")}
+                ${btn("health-copy-key", icon("copy", 14) + " Copy key", "chip")}
+              </div>
+              ${showMobileKey ? `<p class="key-box"><code>${esc(data.mobile_key)}</code></p>` : ""}`
+            : ""
+        }
+      </section>
+    </div>
+    <h3 class="spaced">${icon("utensils", 17)} Logged meals</h3>
+    <div class="meal-list">${mealRows || '<p class="empty">No meals logged yet. Capture or pick a meal photo in the Android app.</p>'}</div>`
+  );
+}
+
+async function refreshHealth(payload = { op: "read" }) {
+  const request = ++healthRequest;
+  try {
+    const data = await api("health", payload);
+    if (page !== "health" || request !== healthRequest) return;
+    healthData = data;
+    $("#view").innerHTML = renderHealth();
+    if (isTauri()) {
+      for (const m of data.meals || []) {
+        if (!mealPhotoCache.has(m.id)) {
+          invoke("meal_photo", { id: m.id })
+            .then((res) => {
+              if (res?.data_url) {
+                mealPhotoCache.set(m.id, res.data_url);
+                if (page === "health") $("#view").innerHTML = renderHealth();
+              }
+            })
+            .catch(() => {});
+        }
+      }
+    }
+  } catch (error) {
+    if (page === "health") {
+      if ($("#health")) $("#health").textContent = "Health log unavailable.";
+      toast(String(error.message || error));
+    }
   }
 }
 
@@ -566,6 +1204,116 @@ document.addEventListener("click", (e) => {
   switch (op) {
     case "search":
       searchTasks();
+      break;
+    case "cal-mode":
+      calMode = key === "week" ? "week" : "day";
+      calOffset = 0;
+      calScrolled = false;
+      refreshCalendar();
+      break;
+    case "cal-nav":
+      calOffset = id ? calOffset + id : 0;
+      calScrolled = false;
+      refreshCalendar();
+      break;
+    case "cal-pick-day":
+      calMode = "day";
+      calOffset = id;
+      calScrolled = false;
+      refreshCalendar();
+      break;
+    case "cal-cat":
+      calCategory = calCategory === key ? "" : key;
+      renderCalendar(
+        $("#cal-grid") && calScrolled ? $("#cal-grid").scrollTop : null,
+      );
+      break;
+    case "cal-new":
+      calendarEntryModal({
+        category: calCategory && calCategory !== "unknown" ? calCategory : "personal",
+      });
+      break;
+    case "cal-slot": {
+      const [dayIdxStr, hourStr] = key.split(":");
+      const dayRange = calData?.timelines[Number(dayIdxStr)];
+      if (dayRange) {
+        const start_ts = dayRange.day + Number(hourStr) * 3600;
+        calendarEntryModal({
+          start_ts,
+          end_ts: start_ts + 3600,
+          category:
+            calCategory && calCategory !== "unknown" ? calCategory : "personal",
+        });
+      }
+      break;
+    }
+    case "cal-block":
+      openCalendarBlock(calBlocks[id]);
+      break;
+    case "cal-sleep-import":
+      sleepImportModal();
+      break;
+    case "cal-delete":
+      modal(
+        "Delete this activity?",
+        "<p>Remove this logged interval from your calendar. The underlying time will be marked Unknown unless covered by another source.</p>",
+        "Delete",
+        async () => {
+          await api("calendar", { op: "delete", id });
+          dialog.close();
+          toast("Activity deleted");
+          await refreshCalendar();
+        },
+      );
+      break;
+    case "health-refresh":
+      refreshHealth();
+      break;
+    case "health-reanalyze":
+      refreshHealth({ op: "reanalyze_meal", id }).then(() =>
+        toast(
+          healthData?.vision_provider
+            ? "Analysis requested"
+            : "No vision provider configured on server",
+        ),
+      );
+      break;
+    case "health-delete-meal":
+      modal(
+        "Delete this meal entry?",
+        "<p>Remove this meal log and its stored photo from Gotham.</p>",
+        "Delete",
+        async () => {
+          dialog.close();
+          mealPhotoCache.delete(id);
+          await refreshHealth({ op: "delete_meal", id });
+          toast("Meal deleted");
+        },
+      );
+      break;
+    case "health-delete-sleep":
+      modal(
+        "Delete this sleep session?",
+        "<p>Remove this sleep record from Gotham.</p>",
+        "Delete",
+        async () => {
+          dialog.close();
+          await refreshHealth({ op: "delete_sleep", id });
+          toast("Sleep session deleted");
+        },
+      );
+      break;
+    case "health-toggle-key":
+      showMobileKey = !showMobileKey;
+      if (page === "health") $("#view").innerHTML = renderHealth();
+      break;
+    case "health-copy-key":
+      if (healthData?.mobile_key && navigator.clipboard) {
+        navigator.clipboard
+          .writeText(healthData.mobile_key)
+          .then(() => toast("Mobile pairing key copied"))
+          .catch(() => toast("Could not copy key"));
+      }
       break;
     case "day":
       offset = id ? Math.max(-30, Math.min(0, offset + id)) : 0;

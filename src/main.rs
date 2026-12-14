@@ -1,9 +1,10 @@
-use gotham::{PlanError, Workspace, library, store};
+use gotham::{PlanError, Workspace, calendar, health, library, store};
 
 use axum::{
     Json, Router,
-    extract::{Request, State},
-    http::{StatusCode, header},
+    body::Body,
+    extract::{Path as AxumPath, Request, State},
+    http::{HeaderMap, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -35,6 +36,15 @@ async fn local_only(State(app): State<Shared>, req: Request, next: Next) -> Resp
     res
 }
 
+fn workspace_error(error: PlanError) -> (StatusCode, &'static str) {
+    let status = match error {
+        PlanError::Conflict => StatusCode::CONFLICT,
+        PlanError::Unavailable => StatusCode::INTERNAL_SERVER_ERROR,
+        PlanError::Invalid => StatusCode::BAD_REQUEST,
+    };
+    (status, error.message())
+}
+
 async fn plan(
     State(app): State<Shared>,
     Json(input): Json<store::Request>,
@@ -43,14 +53,48 @@ async fn plan(
         .await
         .unwrap_or(Err(PlanError::Unavailable))
         .map(Json)
-        .map_err(|error| {
-            let status = match error {
-                PlanError::Conflict => StatusCode::CONFLICT,
-                PlanError::Unavailable => StatusCode::INTERNAL_SERVER_ERROR,
-                PlanError::Invalid => StatusCode::BAD_REQUEST,
-            };
-            (status, error.message())
-        })
+        .map_err(workspace_error)
+}
+
+async fn calendar_api(
+    State(app): State<Shared>,
+    Json(input): Json<calendar::Request>,
+) -> Result<Json<Value>, (StatusCode, &'static str)> {
+    tokio::task::spawn_blocking(move || app.workspace.calendar(input))
+        .await
+        .unwrap_or(Err(PlanError::Unavailable))
+        .map(Json)
+        .map_err(workspace_error)
+}
+
+async fn health_api(
+    State(app): State<Shared>,
+    Json(input): Json<health::LocalHealthCommand>,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    let workspace = app.workspace.clone();
+    health::handle_local_health(&workspace, input)
+        .map(Json)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))
+}
+
+async fn meal_photo_api(
+    State(app): State<Shared>,
+    AxumPath(id): AxumPath<i64>,
+) -> Result<Response, StatusCode> {
+    let (bytes, mime_type) = tokio::task::spawn_blocking(move || {
+        app.workspace
+            .meal_photo_bytes(id)
+            .map_err(|_| StatusCode::NOT_FOUND)
+    })
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)??;
+
+    let mut headers = HeaderMap::new();
+    if let Ok(val) = mime_type.parse() {
+        headers.insert(header::CONTENT_TYPE, val);
+    }
+    headers.insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+    Ok((headers, Body::from(bytes)).into_response())
 }
 
 #[tokio::main]
@@ -59,10 +103,12 @@ async fn main() -> anyhow::Result<()> {
     let port = std::env::var("GOTHAM_PORT")
         .unwrap_or_else(|_| "4781".into())
         .parse::<u16>()?;
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
+    let bind = std::env::var("GOTHAM_BIND").unwrap_or_else(|_| "127.0.0.1".into());
+    let listener = tokio::net::TcpListener::bind((bind.as_str(), port)).await?;
     let host = listener.local_addr()?.to_string();
     println!("Gotham is running at http://{host}");
     let browser = gotham::browser::router(workspace.clone(), host.clone())?;
+    let mobile = gotham::health::mobile_router(workspace.clone())?;
     let app = Arc::new(App { workspace, host });
     let router = Router::new()
         .fallback_service(tower_http::services::ServeDir::new(concat!(
@@ -70,6 +116,9 @@ async fn main() -> anyhow::Result<()> {
             "/dist"
         )))
         .route("/api/plan", post(plan))
+        .route("/api/calendar", post(calendar_api))
+        .route("/api/health", post(health_api))
+        .route("/api/meal-photo/{id}", get(meal_photo_api))
         .route(
             "/api/library",
             get(|State(app): State<Shared>| async move {
@@ -91,7 +140,8 @@ async fn main() -> anyhow::Result<()> {
         )
         .layer(middleware::from_fn_with_state(app.clone(), local_only))
         .with_state(app)
-        .merge(browser);
+        .merge(browser)
+        .merge(mobile);
     axum::serve(listener, router).await?;
     Ok(())
 }

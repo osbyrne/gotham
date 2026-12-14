@@ -1,10 +1,42 @@
-use gotham::{Workspace, library, store};
+use gotham::{Workspace, calendar as gotham_calendar, health as gotham_health, library, store};
 use serde_json::Value;
 use tauri::State;
 
 #[tauri::command(async)]
 fn plan(workspace: State<'_, Workspace>, input: store::Request) -> Result<Value, &'static str> {
     workspace.plan(input).map_err(|error| error.message())
+}
+
+#[tauri::command(async)]
+fn health(
+    workspace: State<'_, Workspace>,
+    input: gotham_health::LocalHealthCommand,
+) -> Result<Value, String> {
+    if let gotham_health::LocalHealthCommand::ReanalyzeMeal { id } = &input {
+        workspace
+            .reset_meal_for_analysis(*id)
+            .map_err(|e| e.to_string())?;
+        let ws = workspace.inner().clone();
+        let meal_id = *id;
+        tauri::async_runtime::spawn(async move {
+            gotham_health::spawn_meal_analysis(ws, meal_id);
+        });
+        return workspace.health_summary().map_err(|e| e.to_string());
+    }
+    gotham_health::handle_local_health(workspace.inner(), input).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn meal_photo(workspace: State<'_, Workspace>, id: i64) -> Result<Value, String> {
+    workspace.meal_photo_data_url(id).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn calendar(
+    workspace: State<'_, Workspace>,
+    input: gotham_calendar::Request,
+) -> Result<Value, &'static str> {
+    workspace.calendar(input).map_err(|error| error.message())
 }
 
 #[tauri::command(async)]
@@ -63,13 +95,23 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             plan,
+            calendar,
+            health,
+            meal_photo,
             local_library,
             github,
             activity::activity,
             activity::accessibility_settings
         ]);
     #[cfg(not(target_os = "macos"))]
-    let builder = builder.invoke_handler(tauri::generate_handler![plan, local_library, github]);
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        plan,
+        calendar,
+        health,
+        meal_photo,
+        local_library,
+        github
+    ]);
     builder
         .manage(workspace)
         .build(tauri::generate_context!())

@@ -3,6 +3,7 @@ export type ActivityEvent = {
   end: number;
   kind: "active" | "idle" | "locked" | "excluded" | "sleep" | "wake";
   app: string;
+  bundle?: string;
   title: string;
 };
 

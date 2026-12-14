@@ -1,6 +1,10 @@
 #[cfg(feature = "server")]
 pub mod browser;
+#[cfg(feature = "server")]
+pub mod vision;
 
+pub mod calendar;
+pub mod health;
 pub mod library;
 pub mod store;
 use std::path::PathBuf;
@@ -8,7 +12,7 @@ use std::path::PathBuf;
 #[derive(Clone)]
 pub struct Workspace {
     pub home: PathBuf,
-    db: PathBuf,
+    pub(crate) db: PathBuf,
 }
 
 #[derive(Debug)]
@@ -29,6 +33,15 @@ impl PlanError {
 }
 
 impl Workspace {
+    pub fn data_dir(&self) -> PathBuf {
+        self.db
+            .parent()
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."))
+    }
+    pub fn meals_dir(&self) -> PathBuf {
+        self.data_dir().join("meals")
+    }
     pub fn activity_path(&self) -> PathBuf {
         self.db.with_file_name("activity.sqlite")
     }
@@ -41,6 +54,14 @@ impl Workspace {
                 eprintln!("Plan error: {error}");
                 PlanError::Invalid
             }
+        })
+    }
+
+    pub fn calendar(&self, input: calendar::Request) -> Result<serde_json::Value, PlanError> {
+        let mut db = store::open(&self.db).map_err(|_| PlanError::Unavailable)?;
+        calendar::handle(&mut db, input).map_err(|error| {
+            eprintln!("Calendar error: {error}");
+            PlanError::Invalid
         })
     }
 

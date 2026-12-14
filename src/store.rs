@@ -7,10 +7,38 @@ use std::path::Path;
 pub fn open(path: &Path) -> Result<Connection> {
     let mut db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
-    if db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? == 0 {
+    let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if version == 0 {
         let tx = db.transaction()?;
         tx.execute_batch(include_str!("../experiments/manager/metrics.sql"))?;
         tx.execute_batch(include_str!("schema.sql"))?;
+        tx.commit()?;
+    }
+    if version < 2 {
+        let tx = db.transaction()?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS calendar_entry (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                start_ts INTEGER NOT NULL,
+                end_ts INTEGER NOT NULL CHECK(end_ts > start_ts),
+                category TEXT NOT NULL CHECK(category IN (
+                    'focus', 'work', 'communication', 'browsing',
+                    'personal', 'health', 'rest', 'sleep', 'unknown'
+                )),
+                title TEXT NOT NULL CHECK(length(trim(title)) BETWEEN 1 AND 300),
+                project TEXT REFERENCES project(name) ON UPDATE CASCADE ON DELETE SET NULL,
+                notes TEXT NOT NULL DEFAULT '',
+                source TEXT NOT NULL DEFAULT 'manual'
+                    CHECK(source IN ('manual', 'focus', 'sleep_import')),
+                external_id TEXT UNIQUE
+            ) STRICT;
+            CREATE INDEX IF NOT EXISTS calendar_entry_range ON calendar_entry(end_ts, start_ts);
+            CREATE TABLE IF NOT EXISTS browser_sample (
+                minute INTEGER PRIMARY KEY,
+                host TEXT NOT NULL
+            ) STRICT;
+            PRAGMA user_version=2;",
+        )?;
         tx.commit()?;
     }
     Ok(db)
@@ -91,10 +119,39 @@ pub struct Request {
     command: Command,
 }
 
+fn log_running_focus(
+    tx: &Connection,
+    task_id: Option<i64>,
+    project_name: Option<&str>,
+) -> Result<()> {
+    tx.execute(
+        "INSERT INTO calendar_entry(start_ts, end_ts, category, title, project, notes, source)
+         SELECT started, unixepoch(), 'focus', title, project, '', 'focus'
+         FROM task
+         WHERE started IS NOT NULL
+           AND unixepoch() > started
+           AND (?1 IS NULL OR id = ?1)
+           AND (?2 IS NULL OR project = ?2)",
+        params![task_id, project_name],
+    )?;
+    Ok(())
+}
+
 fn save(db: &Connection, t: Task, import: bool) -> Result<usize> {
     ensure!(t.notes.len() <= 50000, "Notes too long");
     if let Some(id) = t.id {
         ensure!(!import, "Invalid import");
+        if db
+            .query_row(
+                "SELECT paused FROM project WHERE name=?",
+                [&t.project],
+                |r| r.get::<_, bool>(0),
+            )
+            .optional()?
+            == Some(true)
+        {
+            log_running_focus(db, Some(id), None)?;
+        }
         return Ok(db.execute(
             "UPDATE task SET title=?1,project=?2,notes=?3,minutes=?4,due=?5,priority=?6,
                 source=CASE WHEN source='Suggestion' THEN 'Local' ELSE source END,
@@ -199,6 +256,7 @@ pub fn handle(db: &mut Connection, request: Request) -> Result<Value> {
                     r.get(0)
                 })?;
             if paused {
+                log_running_focus(&tx, None, Some(&name))?;
                 tx.execute("UPDATE task SET started=NULL WHERE project=?", [&name])?;
             }
             if outcome.trim().is_empty() {
@@ -238,6 +296,7 @@ pub fn handle(db: &mut Connection, request: Request) -> Result<Value> {
         }
         Command::Decide { id, answer } => {
             ensure!(!answer.trim().is_empty(), "Decision required");
+            log_running_focus(&tx, Some(id), None)?;
             let updated=tx.execute("UPDATE task SET answer=?,done=datetime('now','localtime'),started=NULL,deferred=NULL WHERE id=? AND decision AND done IS NULL",params![answer.trim(),id])?;
             ensure!(updated == 1, "Decision unavailable");
         }
@@ -245,19 +304,28 @@ pub fn handle(db: &mut Connection, request: Request) -> Result<Value> {
             let sql = match action.as_str() {
                 "start" => {
                     record(&tx, &day, id, None, None, Some("accepted"))?;
+                    log_running_focus(&tx, None, None)?;
                     tx.execute("UPDATE task SET started=NULL WHERE started IS NOT NULL", [])?;
                     "UPDATE task SET started=unixepoch(),deferred=NULL WHERE id=? AND done IS NULL AND project IN (SELECT name FROM project WHERE NOT paused)"
                 }
-                "pause" => "UPDATE task SET started=NULL WHERE id=?",
+                "pause" => {
+                    log_running_focus(&tx, Some(id), None)?;
+                    "UPDATE task SET started=NULL WHERE id=?"
+                }
                 "later" => {
                     record(&tx, &day, id, None, None, Some("deferred"))?;
+                    log_running_focus(&tx, Some(id), None)?;
                     "UPDATE task SET deferred=date('now','localtime','+1 day'),started=NULL WHERE id=? AND done IS NULL"
                 }
                 "restore" => "UPDATE task SET deferred=NULL,done=NULL WHERE id=?",
                 "done" => {
+                    log_running_focus(&tx, Some(id), None)?;
                     "UPDATE task SET done=datetime('now','localtime'),started=NULL,deferred=NULL WHERE id=? AND done IS NULL AND NOT decision"
                 }
-                "delete" => "DELETE FROM task WHERE id=?",
+                "delete" => {
+                    log_running_focus(&tx, Some(id), None)?;
+                    "DELETE FROM task WHERE id=?"
+                }
                 _ => anyhow::bail!("Unknown action"),
             };
             ensure!(tx.execute(sql, [id])? == 1, "Task unavailable");

@@ -6,11 +6,13 @@ import { BrowserHost, Html } from "effect/ui/html";
 export const pages = {
   now: ["calendar-clock", "Today"],
   tasks: ["list-todo", "Tasks"],
+  calendar: ["calendar-days", "Calendar"],
   projects: ["folders", "Projects"],
   library: ["library-big", "Library"],
   ...(isTauri() && navigator.platform.startsWith("Mac")
     ? { activity: ["clock-3", "Activity"] }
     : {}),
+  health: ["moon", "Health"],
   review: ["chart-no-axes-column", "Review"],
 };
 
