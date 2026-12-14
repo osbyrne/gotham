@@ -39,6 +39,7 @@ fn main() {
         }
         file
     };
+    gotham::browser::desktop(workspace.clone());
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let builder = builder

@@ -133,7 +133,7 @@ fn record(
     Ok(())
 }
 
-fn queue(db: &Connection, day: &str) -> Result<Vec<Value>> {
+pub(crate) fn queue(db: &Connection, day: &str) -> Result<Vec<Value>> {
     let cap: Option<i64> = db
         .query_row("SELECT capacity FROM plan WHERE checked=?", [day], |r| {
             r.get(0)

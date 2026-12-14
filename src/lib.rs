@@ -1,7 +1,11 @@
+#[cfg(feature = "server")]
+pub mod browser;
+
 pub mod library;
 pub mod store;
 use std::path::PathBuf;
 
+#[derive(Clone)]
 pub struct Workspace {
     pub home: PathBuf,
     db: PathBuf,

@@ -62,6 +62,7 @@ async fn main() -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     let host = listener.local_addr()?.to_string();
     println!("Gotham is running at http://{host}");
+    let browser = gotham::browser::router(workspace.clone(), host.clone())?;
     let app = Arc::new(App { workspace, host });
     let router = Router::new()
         .fallback_service(tower_http::services::ServeDir::new(concat!(
@@ -89,7 +90,8 @@ async fn main() -> anyhow::Result<()> {
             }),
         )
         .layer(middleware::from_fn_with_state(app.clone(), local_only))
-        .with_state(app);
+        .with_state(app)
+        .merge(browser);
     axum::serve(listener, router).await?;
     Ok(())
 }

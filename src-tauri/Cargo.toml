@@ -7,7 +7,7 @@ edition = "2024"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-gotham = { path = "..", default-features = false }
+gotham = { path = "..", default-features = true }
 tauri = { version = "2", features = ["tray-icon"] }
 serde_json = "1"
 
