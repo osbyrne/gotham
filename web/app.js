@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { dayBounds, totals, elapsed } from "./activity";
 import { api } from "./api";
-import { colors, pages } from "./navigation";
+import { pages } from "./navigation";
 if (import.meta.env.DEV) import("virtual:stylex:runtime");
 
 const $ = (s) => document.querySelector(s);
@@ -33,9 +33,7 @@ let state,
   toastTimer,
   limit = 60;
 const project = (name) => state.projects.find((p) => p.name === name);
-const dot = (name) =>
-  `<i style="--dot:${colors[Math.max(0, state.projects.indexOf(project(name))) % colors.length]}"></i>`;
-const badge = (name) => `<span class="badge">${dot(name)}${esc(name)}</span>`;
+const badge = (name) => `<span class="badge">${esc(name)}</span>`;
 const openTasks = () =>
   state.tasks.filter((t) => !t.done && !t.paused && !t.later);
 const opts = (values, selected) =>
@@ -108,7 +106,6 @@ function render() {
     page
   ]();
   if (page === "activity") refreshActivity();
-  if (page === "now" && $("#landscape")) landscape();
   if (page === "library" && !loaded) loadLibrary();
   if (page === "tasks" || page === "library") list();
   tick();
@@ -123,7 +120,7 @@ function row(t) {
 function followUp(t, rating) {
   if (t?.started) return "";
   if (rating === "unhelpful") {
-    return `<p>Would you like to adjust this step or choose another?</p><div class="buttons">${btn("edit", "Adjust task", "chip", t.id)}${btn("page", "Choose another", "chip", "tasks")}</div>`;
+    return `<p>Change task?</p><div class="buttons">${btn("edit", "Adjust task", "chip", t.id)}${btn("page", "Choose another", "chip", "tasks")}</div>`;
   }
   if (state.plan.checked !== state.day) return "";
   const stalled = state.projects.find(
@@ -141,8 +138,7 @@ function followUp(t, rating) {
   return `<p>Weekly outcome · ${esc(goal.outcome)}</p>${btn("project", "Review progress", "chip", t.project)}`;
 }
 function now() {
-  const [t, ...rest] = openTasks(),
-    hour = new Date().getHours();
+  const [t, ...rest] = openTasks();
   const rating = state.ratings.find(
     (x) => x.id === state.day + "/" + t?.id,
   )?.review;
@@ -152,32 +148,29 @@ function now() {
     t.done?.startsWith(state.day),
   ).length;
   const backlog = state.tasks.filter((t) => !t.done && t.later).length;
-  return `<div class="heading"><div><p>${date(state.day, { weekday: "long", month: "long", day: "numeric" })}</p><h1>Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, Oscar</h1></div></div>
- <section class="hero"><canvas id="landscape" width="1300" height="620" aria-hidden="true"></canvas>
- <div class="copy">
- <div class="meta">${icon(t?.started ? "focus" : "sparkles", 17)} ${t?.started ? "In focus" : t?.decision ? "Decision needed" : "Up next"}</div>
+  return `<section class="copy">
+ <div class="between"><span class="meta">${t?.started ? "In focus" : t?.decision ? "Decision needed" : "Up next"}</span><small>${date(state.day, { weekday: "long", month: "short", day: "numeric" })}</small></div>
  ${
    t
-     ? `<h2>${esc(t.title)}</h2>
+     ? `<h1>${esc(t.title)}</h1>
  <div class="inline">${badge(t.project)} ${duration(t)} ${due(t)} ${t.source === "Suggestion" ? "Suggested" : ""} ${t.started ? '<b id="timer"></b>' : ""}</div>
- <p>${esc(t.notes || t.reason)}</p>
- ${over && !t.started ? '<p class="warning">Longer than your time window. Consider a smaller step.</p>' : ""}
- <div class="buttons">${btn(t.started || t.decision ? "done" : "start", icon(t.started || t.decision ? "check" : "play", 16) + (t.decision ? "Decide" : t.started ? "Complete" : "Start focus"), "primary", t.id)}
+ ${t.notes ? `<p>${esc(t.notes)}</p>` : ""}
+ ${over && !t.started ? '<p class="warning">Exceeds your available time.</p>' : ""}
+ <div class="buttons">${btn(t.started || t.decision ? "done" : "start", icon(t.started || t.decision ? "check" : "play", 16) + (t.decision ? "Decide" : t.started ? "Complete" : "Start"), "primary", t.id)}
  ${btn(t.started ? "pause" : "later", icon(t.started ? "pause" : "calendar-clock", 16) + (t.started ? "Pause" : "Tomorrow"), "secondary", t.id)}
  ${btn("edit", icon("ellipsis", 20), "icon", t.id, "Edit task")}</div>`
-     : `<h2>You’re caught up</h2><p>${backlog ? `${backlog} deferred until tomorrow.` : "Add a new task or check in on your projects."}</p>${btn("new", "Add task", "primary")}`
+     : `<h1>No tasks ready</h1>${backlog ? `<p>${backlog} deferred</p>` : ""}`
  }
- </div></section>
+ </section>
  ${t ? `<div class="reason">${btn("why", "Why this task? " + icon("chevron-down", 14), "link", t.id)}<div class="inline">${rating ? "Feedback saved" : "Useful?"} ${btn("helpful", icon("thumbs-up", 15), "icon " + (rating === "helpful" ? "on" : ""), t.id, "Helpful")}${btn("unhelpful", icon("thumbs-down", 15), "icon " + (rating === "unhelpful" ? "on" : ""), t.id, "Not helpful")}</div></div>` : ""}
- <div class="split"><div><div class="between"><h3>On deck</h3>${btn("page", "All tasks " + icon("arrow-right", 14), "link", "tasks")}</div>
+ <div class="split"><div><div class="between"><h3>Queue</h3>${btn("page", "All tasks " + icon("arrow-right", 14), "link", "tasks")}</div>
  ${rest.slice(0, 4).map(row).join("") || '<p class="empty">No other tasks ready.</p>'}</div>
- <div class="checkin"><h3>${icon("sun-medium", 20)} Daily check-in</h3>
- <p>How much time do you have for your next task?</p>
+ <div class="checkin"><h3>Available time</h3>
  <div class="buttons">${[15, 30, 60, null].map((m) => btn("capacity", m ? m + " min" : "Flexible", "chip " + (state.plan.checked === state.day && m === cap ? "chosen" : ""), m ?? 0)).join("")}</div>
  ${followUp(t, rating)}<div class="summary">${icon("check-check", 17)} ${completed} completed today</div></div></div>`;
 }
 function title(name, sub, action = "") {
-  return `<div class="heading"><div><h1>${esc(name)}</h1><p>${esc(sub)}</p></div>${action}</div>`;
+  return `<div class="heading"><div><h1>${esc(name)}</h1>${sub ? `<p>${esc(sub)}</p>` : ""}</div>${action}</div>`;
 }
 const search = () =>
   `<label class="search">${icon("search", 17)}<input id="query" type="search" value="${esc(query)}" placeholder="Search ${page === "tasks" ? "tasks" : "the library"}" aria-label="Search"></label>`;
@@ -185,7 +178,7 @@ function tasks() {
   return (
     title(
       scope || "Tasks",
-      scope ? "Tasks in this project" : "Your commitments and suggestions",
+      "",
       scope
         ? btn("project", "Edit project", "secondary", scope)
         : btn(
@@ -201,13 +194,13 @@ function projects() {
   return (
     title(
       "Projects",
-      "Set a weekly outcome and record evidence as you go.",
+      "",
       btn("project", icon("plus", 16) + " New project", "secondary"),
     ) +
     `<div class="cards">${state.projects
       .map((p) => {
         const group = state.tasks.filter((t) => t.project === p.name);
-        return `<section class="panel"><div class="between"><h3>${dot(p.name)}${esc(p.name)}</h3>${btn("project", icon("pencil", 16), "icon", p.name, "Edit " + p.name)}</div>
+        return `<section class="panel"><div class="between"><h3>${esc(p.name)}</h3>${btn("project", icon("pencil", 16), "icon", p.name, "Edit " + p.name)}</div>
  <p>${esc(p.outcome || "No outcome set this week.")}</p>
  <small>${p.paused ? "Paused" : p.status ? esc(p.status) : "Active"} ${esc(p.evidence)}</small>
  <div class="between">${btn("scope", group.filter((t) => !t.done).length + " open tasks " + icon("arrow-right", 14), "link", p.name)}${btn("new", icon("plus", 16), "icon", p.name, "New task for " + p.name)}</div></section>`;
@@ -325,10 +318,7 @@ function review() {
   const metric = (label, value, extra) =>
     `<section class="panel"><small>${label}</small><h2>${value}</h2><small>${extra}</small></section>`;
   return (
-    title(
-      "Weekly review",
-      "Week of " + date(w) + " · Based on your recorded activity",
-    ) +
+    title("Weekly review", "Week of " + date(w)) +
     `<div class="stats">${metric("Tasks completed", state.tasks.filter((t) => t.done >= w).length, "Across all projects")}
  ${metric("Projects moving", progress ? progress.moving + " / " + progress.active : "—", "With weekly outcomes")}
  ${metric("Helpful advice", r?.reviewed ? r.helpful + " / " + r.reviewed : "—", "Rated suggestions")}</div>
@@ -351,7 +341,7 @@ function library() {
   return (
     title(
       "Library",
-      "Local checkouts, branches and agent session metadata.",
+      "",
       btn("reload", icon("refresh-cw", 16) + " Refresh", "secondary"),
     ) +
     `<div class="tools">${search()}<select id="source" aria-label="Source"><option value="">All sources</option>${opts(sources, source)}</select>
@@ -742,10 +732,6 @@ document.addEventListener("keydown", (e) => {
     searchTasks();
   }
 });
-const darkMode = window.matchMedia("(prefers-color-scheme: dark)");
-darkMode.addEventListener("change", () => {
-  if ($("#landscape")) landscape();
-});
 setInterval(tick, 1000);
 setInterval(() => {
   if (
@@ -756,132 +742,3 @@ setInterval(() => {
     send();
 }, 30000);
 send();
-
-// Keep the same contours when redrawing for a new appearance.
-function landscape() {
-  const c = $("#landscape").getContext("2d");
-  const night = darkMode.matches;
-  c.setTransform(2, 0, 0, 2, 0, 0);
-  let seed = 381;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const sky = c.createLinearGradient(0, 0, 0, 250);
-  sky.addColorStop(0, night ? "#142534" : "#e1e9e1");
-  sky.addColorStop(0.58, night ? "#496078" : "#fcf0d7");
-  sky.addColorStop(1, night ? "#94897e" : "#eed4ac");
-  c.fillStyle = sky;
-  c.fillRect(0, 0, 650, 310);
-  c.fillStyle = night ? "#f2e7c7" : "#edb36f";
-  c.beginPath();
-  c.arc(464, 96, 42, 0, Math.PI * 2);
-  c.fill();
-  function pine(x, y, height) {
-    const w = height * 0.19;
-    c.beginPath();
-    c.moveTo(x, y - height);
-    for (let j = 1; j <= 16; j++) {
-      let i = j / 16;
-      c.lineTo(x + i * w * (rand() * 0.6 + 0.65), y - height * (1 - i));
-      c.lineTo(x + i * w * 0.33, y - height * (1 - i + 0.04));
-    }
-    for (let j = 16; j >= 1; j--) {
-      let i = j / 16;
-      c.lineTo(x - i * w * (rand() * 0.6 + 0.65), y - height * (1 - i));
-      c.lineTo(x - i * w * 0.25, y - height * (1 - i + 0.055));
-    }
-    c.fill();
-  }
-  function ridge(color, points, jitter, trees = 0) {
-    c.fillStyle = color;
-    let line = [],
-      noise = 0;
-    for (let x = 0; x <= 650; x++) {
-      const f = (x / 650) * (points.length - 1),
-        k = Math.min(Math.floor(f), points.length - 2);
-      noise = 0.85 * noise + (rand() - 0.5) * jitter;
-      const y =
-        points[k] +
-        (f - k) * (points[k + 1] - points[k]) +
-        noise +
-        Math.sin(x * 0.11) * 2 +
-        Math.cos(x * 0.054) * 2;
-      line.push(y);
-    }
-    c.beginPath();
-    c.moveTo(0, 310);
-    line.forEach((y, x) => c.lineTo(x, y));
-    c.lineTo(650, 310);
-    c.fill();
-    if (trees)
-      for (let x = 0; x < 650; x += 1 + Math.floor(rand() * trees * 0.065))
-        pine(x, line[x] + 4, 4 + rand() ** 2 * trees);
-  }
-  ridge(
-    night ? "#536b78" : "#d1d6c1",
-    [
-      170, 146, 153, 132, 126, 104, 121, 96, 118, 144, 122, 127, 99, 106, 82,
-      73,
-    ],
-    3,
-  );
-  ridge(
-    night ? "#415e67" : "#a9bfb1",
-    [
-      190, 172, 140, 147, 123, 142, 163, 151, 134, 160, 169, 132, 141, 113, 120,
-      99,
-    ],
-    2.7,
-  );
-  ridge(
-    night ? "#324f58" : "#809f93",
-    [220, 197, 174, 157, 142, 172, 177, 196, 179, 164, 154, 166, 146, 140, 123],
-    2.6,
-    6,
-  );
-  ridge(
-    night ? "#233f46" : "#608579",
-    [230, 200, 190, 154, 162, 183, 202, 214, 228, 203, 187, 172, 177, 153],
-    1.6,
-    13,
-  );
-  ridge(
-    night ? "#193438" : "#426c63",
-    [273, 254, 232, 248, 240, 254, 257, 231, 211, 213, 181, 170],
-    2,
-    28,
-  );
-  ridge(
-    night ? "#10282b" : "#224f49",
-    [312, 304, 298, 284, 292, 280, 287, 278, 250, 242, 209],
-    1.4,
-    48,
-  );
-  for (let i = 0; i < 33; i++) {
-    const x = 460 + rand() * 200;
-    pine(x, 318, Math.pow((x - 390) / 270, 2) * (50 + rand() * 114));
-  }
-  c.fillStyle = night ? "#091d20" : "#153e39";
-  for (let i = 0; i < 12; i++) {
-    const x = 550 + rand() * 110;
-    pine(x, 323, 25 + rand() * 120);
-  }
-  c.strokeStyle = night ? "#a8bbb9" : "#455a50";
-  c.lineWidth = 1.35;
-  for (const [x, y, w] of [
-    [391, 78, 6],
-    [405, 67, 5],
-    [416, 79, 4],
-    [376, 69, 4],
-  ]) {
-    c.beginPath();
-    c.moveTo(x - w, y - 3);
-    c.quadraticCurveTo(x - 1, y - 2, x, y + 2);
-    c.quadraticCurveTo(x + 2, y - 2, x + w, y - 4);
-    c.stroke();
-  }
-  const img = c.getImageData(0, 0, 1300, 620);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const n = (rand() - 0.5) * 12;
-    for (let j = 0; j < 3; j++) img.data[i + j] += n;
-  }
-  c.putImageData(img, 0, 0);
-}

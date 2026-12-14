@@ -7,41 +7,16 @@
 :root {
   color-scheme: light dark;
   --surface: #fff;
-  --ink: #212c27;
-  --green: #204e42;
-  --dim: #68746d;
-  --line: #e4e7e2;
-  --hover: #edf1ec;
-  --paper: #f7f8f5;
-  --brand: #193e34;
-  --nav: #526058;
-  --nav-hover: #e8ede7;
-  --selected: #e2ebe4;
-  --count: #e8ebe6;
-  --on-green: #ffffff;
-  --green-hover: #143d34;
-  --control: #ffffffc9;
-  --hero: #f1f3eb;
-  --copy: #48584e;
-  --meta: #57645b;
-  --danger: #aa4133;
-  --active: #dceadf;
-  --gold: #a36a31;
-  --prompt: #445047;
-  --field-line: #d5dad6;
-  --backdrop: #13241e55;
-  --toast: #20382e;
-  --toast-text: #ffffff;
+  --ink: #000;
+  --dim: #666;
+  --line: #e5e5e5;
+  --hover: #f5f5f5;
+  --selected: #ebebeb;
+  --danger: #bd2020;
+  --field-line: #ccc;
+  --backdrop: #0005;
   --side: 242px;
-  --mist: #d7eee7;
-  --sky: #e3eaf9;
-  --glass: #ffffffa8;
-  --edge: #24443b1a;
-  --rim: inset 0 1px 1px #ffffffed, inset 0 -1px 1px #12382c0c;
-  --lift: 0 2px 4px #16362d09, 0 6px 16px -6px #16362d1e;
-  --float: 0 12px 36px -12px #16362d25, 0 2px 6px #16362d08;
-  --sheen: linear-gradient(165deg, #ffffff50, transparent 48%, #ffffff12);
-  --frost: blur(20px) saturate(155%);
+  background: var(--surface);
   font-family: Geist, system-ui, sans-serif;
   color: var(--ink);
   font-size: 14px;
@@ -49,40 +24,15 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface: #111615;
-    --mist: #1a3731;
-    --sky: #202737;
-    --glass: #222b29ae;
-    --edge: #e4fff218;
-    --rim: inset 0 1px 1px #ffffff20, inset 0 -1px 1px #0003;
-    --lift: 0 2px 5px #0002, 0 6px 16px -6px #0004;
-    --float: 0 12px 36px -12px #0006, 0 2px 6px #0002;
-    --sheen: linear-gradient(165deg, #ffffff0f, transparent 48%, #ffffff04);
-    --ink: #e6ede8;
-    --green: #9adabe;
-    --dim: #a5b5ab;
-    --line: #333f39;
-    --hover: #303e37;
-    --paper: #1b221e;
-    --brand: #d2ecdf;
-    --nav: #c0cec5;
-    --nav-hover: #28352e;
-    --selected: #284539;
-    --count: #34433b;
-    --on-green: #112a20;
-    --green-hover: #b7e9d1;
-    --control: #25312bea;
-    --hero: #1d2c28;
-    --copy: #c5d5cd;
-    --meta: #b8c9bf;
-    --danger: #ff9988;
-    --active: #264639;
-    --gold: #ebb474;
-    --prompt: #cad8d0;
-    --field-line: #526359;
-    --backdrop: #060e0bb3;
-    --toast: #d5ebdf;
-    --toast-text: #183429;
+    --surface: #000;
+    --ink: #fff;
+    --dim: #aaa;
+    --line: #292929;
+    --hover: #171717;
+    --selected: #242424;
+    --danger: #ff8080;
+    --field-line: #555;
+    --backdrop: #000a;
   }
 }
 * {
@@ -97,29 +47,15 @@ p {
 }
 body {
   min-height: 100dvh;
-  background:
-    radial-gradient(ellipse at 2% 5%, var(--mist), transparent 56%),
-    radial-gradient(ellipse at 98% 15%, var(--sky), transparent 55%),
-    var(--paper);
-  background-attachment: fixed;
 }
 aside,
 .checkin,
 .panel,
 dialog,
-.dock,
-.hero .copy {
-  border: 1px solid var(--edge);
-  background: var(--sheen), var(--glass);
-  box-shadow: var(--rim), var(--lift);
-  -webkit-backdrop-filter: var(--frost);
-  backdrop-filter: var(--frost);
-  border-radius: 24px;
-}
-aside,
-dialog,
 .dock {
-  box-shadow: var(--rim), var(--float);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 12px;
 }
 .dock {
   display: none;
@@ -135,13 +71,6 @@ kbd {
 @media (prefers-reduced-motion: no-preference) {
   :is(.primary, .secondary, .chip, .icon, nav button):enabled:active {
     transform: scale(0.97);
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --glass: var(--surface);
-    --frost: none;
-    --control: var(--surface);
   }
 }
 h1,
@@ -164,7 +93,7 @@ h2 {
   margin: 19px 0 11px;
 }
 h3 {
-  font-size: 18px;
+  font-size: 16px;
   letter-spacing: -0.035em;
   display: flex;
   align-items: center;
@@ -211,17 +140,16 @@ button {
   transition:
     background 0.15s,
     color 0.15s,
-    box-shadow 0.15s,
     transform 0.15s;
 }
 button:hover {
-  color: var(--green);
+  color: var(--ink);
 }
 button:disabled {
   opacity: 0.55;
 }
 :focus-visible {
-  outline: 2px solid #599581;
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 .primary,
@@ -230,19 +158,13 @@ button:disabled {
 .buttons .icon {
   padding: 9px 15px;
   font-size: 13px;
-  border: 1px solid var(--edge);
-  border-radius: 999px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
   white-space: nowrap;
   min-height: 38px;
-  background: var(--sheen), var(--control);
-  box-shadow: var(--rim), var(--lift);
-  -webkit-backdrop-filter: blur(9px) saturate(160%);
-  backdrop-filter: blur(9px) saturate(160%);
+  background: var(--surface);
 }
-:is(.primary, .secondary, .chip, .buttons .icon):enabled:hover {
-  box-shadow:
-    var(--rim),
-    0 4px 14px #102e2024;
+:is(.secondary, .chip, .buttons .icon):enabled:hover {
   border-color: var(--field-line);
 }
 .secondary:hover,
@@ -253,22 +175,20 @@ button:disabled {
 .primary,
 .chip.chosen,
 .chip.chosen:hover {
-  color: var(--on-green);
-  background: linear-gradient(180deg, #ffffff22, transparent 58%), var(--green);
-  box-shadow:
-    inset 0 1px 1px #ffffff50,
-    var(--lift);
+  color: var(--surface);
+  background: var(--ink);
+  border-color: var(--ink);
 }
 .primary:hover {
-  background-color: var(--green-hover);
-  color: var(--on-green);
+  opacity: 0.8;
+  color: var(--surface);
 }
 .buttons .icon {
   padding: 9px;
 }
 .chip {
   padding: 7px 12px;
-  border-radius: 20px;
+  border-radius: 8px;
   min-height: 32px;
   font-size: 12px;
 }
@@ -303,7 +223,6 @@ header div,
 .meta,
 .brand,
 .summary,
-.local,
 .task-info small,
 .task > span {
   display: flex;
@@ -327,14 +246,14 @@ aside {
   z-index: 5;
 }
 .brand {
-  font-size: 22px;
+  font-size: 17px;
   letter-spacing: -0.055em;
   font-weight: 650;
-  height: 88px;
+  height: 68px;
   flex-shrink: 0;
   padding: 0 10px 0 7px;
   gap: 9px;
-  color: var(--brand);
+  color: var(--ink);
 }
 gotham-toolbar,
 gotham-navigation {
@@ -345,27 +264,11 @@ aside .label {
   font-weight: 540;
 }
 
-i {
-  border-radius: 50%;
-  width: 9px;
-  height: 9px;
-  background: var(--dot);
-  display: inline-block;
-  flex-shrink: 0;
-}
-
-.local {
-  margin-top: auto;
-  border-top: 1px solid var(--line);
-  font-size: 12px;
-  padding: 20px 12px;
-  color: var(--dim);
-}
 main {
   margin-left: var(--side);
 }
 header {
-  height: 84px;
+  height: 68px;
   font-weight: 540;
 }
 header div {
@@ -376,7 +279,7 @@ header div {
 }
 #view,
 header {
-  max-width: 1200px;
+  max-width: 1040px;
   padding-inline: clamp(24px, 3.2vw, 58px);
   margin: auto;
 }
@@ -388,47 +291,18 @@ header {
   margin: 5px 0;
   font-size: 14px;
 }
-.hero {
-  background: var(--hero);
-  position: relative;
-  isolation: isolate;
-  border-radius: 30px;
-  overflow: hidden;
-  padding: 14px;
-  box-shadow: var(--lift);
-}
-.hero:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  box-shadow:
-    var(--rim),
-    inset 0 0 0 1px var(--edge);
-}
-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 29%;
-  z-index: -1;
-}
 .copy {
-  width: 56%;
-  padding: clamp(20px, 2.1vw, 32px);
+  padding: 18px 0 24px;
+  border-bottom: 1px solid var(--line);
 }
-.hero .copy {
-  border-radius: 20px;
-  background: var(--sheen), color-mix(in srgb, var(--surface) 74%, transparent);
+.copy h1 {
+  margin: 12px 0;
 }
 .copy p {
   margin: 17px 0 0;
   font-size: 14px;
-  color: var(--copy);
-  max-width: 435px;
+  color: var(--dim);
+  max-width: 70ch;
   line-height: 1.65;
   white-space: pre-line;
   display: -webkit-box;
@@ -448,14 +322,14 @@ canvas {
   padding: 10px 16px;
 }
 .meta {
-  color: var(--green);
+  color: var(--ink);
   font-size: 14px;
   font-weight: 600;
 }
 .inline {
   gap: 14px;
   font-size: 13px;
-  color: var(--meta);
+  color: var(--dim);
 }
 .inline span,
 .task > span {
@@ -486,8 +360,8 @@ canvas {
   margin-left: 2px;
 }
 .on {
-  color: var(--green);
-  background: var(--active);
+  color: var(--ink);
+  background: var(--selected);
 }
 .split {
   display: grid;
@@ -512,10 +386,10 @@ canvas {
 .complete {
   align-self: flex-start;
   padding: 2px 0;
-  color: #9daaa2;
+  color: var(--dim);
 }
 .complete:hover {
-  color: var(--green);
+  color: var(--ink);
   background: none;
 }
 .complete:hover svg {
@@ -549,10 +423,6 @@ canvas {
 .task > span {
   white-space: nowrap;
 }
-.task-info i {
-  width: 7px;
-  height: 7px;
-}
 .done strong {
   text-decoration: line-through;
   color: var(--dim);
@@ -560,17 +430,13 @@ canvas {
 .checkin,
 .panel {
   padding: 23px;
-  border-radius: 22px;
 }
 .checkin h3 {
-  font-size: 16px;
-}
-.checkin h3 svg {
-  color: var(--gold);
+  margin-bottom: 14px;
 }
 .checkin p {
   margin: 14px 0 16px;
-  color: var(--prompt);
+  color: var(--dim);
 }
 .summary {
   padding-top: 15px;
@@ -589,8 +455,8 @@ canvas {
   align-items: center;
   gap: 8px;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--glass);
+  border-radius: 9px;
+  background: var(--surface);
   padding: 0 14px;
   max-width: 360px;
   min-width: 170px;
@@ -606,7 +472,7 @@ canvas {
   outline: none;
 }
 .search:focus-within {
-  border-color: var(--green);
+  border-color: var(--ink);
 }
 .record > div {
   flex: 1;
@@ -674,7 +540,6 @@ canvas {
   padding: 14px 0 26px;
 }
 dialog {
-  background-color: color-mix(in srgb, var(--surface) 90%, transparent);
   color: inherit;
   width: min(450px, 94vw);
   padding: 24px;
@@ -682,7 +547,6 @@ dialog {
 }
 dialog::backdrop {
   background: var(--backdrop);
-  backdrop-filter: blur(3px);
 }
 form {
   display: flex;
@@ -707,7 +571,7 @@ textarea {
   width: 100%;
   border: 1px solid var(--field-line);
   padding: 9px 11px;
-  background: var(--control);
+  background: var(--surface);
   border-radius: 12px;
   min-width: 0;
   font-size: 14px;
@@ -716,7 +580,7 @@ textarea {
 input[type="checkbox"] {
   width: 17px;
   height: 17px;
-  accent-color: var(--green);
+  accent-color: var(--ink);
   margin: 0;
 }
 .tools select {
@@ -743,11 +607,10 @@ footer button:last-child {
   transform: translateX(-50%);
   z-index: 5;
   display: none;
-  background: var(--toast);
-  color: var(--toast-text);
+  background: var(--ink);
+  color: var(--surface);
   padding: 12px 17px;
   border-radius: 11px;
-  box-shadow: 0 6px 24px #102e2020;
   max-width: 90vw;
   width: max-content;
 }
@@ -757,7 +620,7 @@ footer button:last-child {
 #toast button {
   margin-left: 14px;
   text-decoration: underline;
-  color: var(--toast-text);
+  color: var(--surface);
 }
 .mobile,
 #shade {
@@ -774,13 +637,6 @@ footer button:last-child {
   }
   aside {
     padding: 0 11px;
-  }
-  .copy {
-    width: 61%;
-    padding: 20px;
-  }
-  canvas {
-    object-position: 55% 36%;
   }
   .checkin {
     padding: 18px;
@@ -812,21 +668,19 @@ footer button:last-child {
     padding: 5px;
     width: min(440px, calc(100% - 24px));
     border-radius: 36px;
-    background-color: color-mix(in srgb, var(--surface) 80%, transparent);
   }
   .dock button {
     flex: 1;
     flex-direction: column;
     font-size: 11px;
     gap: 3px;
-    color: var(--nav);
+    color: var(--ink);
     min-height: 52px;
     border-radius: 30px;
   }
   .dock [aria-current="page"] {
-    color: var(--green);
+    color: var(--ink);
     background: var(--selected);
-    box-shadow: var(--rim), var(--lift);
   }
   .menu .dock {
     visibility: hidden;
@@ -845,7 +699,7 @@ footer button:last-child {
     display: block;
     position: fixed;
     inset: 0;
-    background: #102e2055;
+    background: var(--backdrop);
     border-radius: 0;
     z-index: 4;
   }
@@ -877,18 +731,6 @@ footer button:last-child {
   .summary {
     margin-top: 14px;
     padding-top: 12px;
-  }
-  .hero {
-    padding: 122px 9px 9px;
-  }
-  .hero .copy {
-    padding: 20px;
-    width: 100%;
-  }
-  canvas {
-    height: 232px;
-    object-position: 68% 32%;
-    mask-image: linear-gradient(black 68%, transparent);
   }
   .quick-search {
     padding: 9px;
@@ -957,9 +799,6 @@ footer button:last-child {
   }
 }
 @media (max-width: 390px) {
-  .hero .copy {
-    padding: 16px;
-  }
   .reason .inline {
     font-size: 0;
   }
@@ -972,9 +811,6 @@ footer button:last-child {
 }
 
 @media (max-width: 366px) {
-  .hero .copy {
-    padding: 14px;
-  }
   .copy .buttons {
     gap: 4px;
   }
@@ -985,13 +821,6 @@ footer button:last-child {
   }
   .copy .buttons button:not(.icon) svg {
     display: none;
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .hero .copy,
-  dialog,
-  .dock {
-    background-color: var(--surface);
   }
 }
 @media (prefers-reduced-motion: reduce) {

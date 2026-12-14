@@ -3,16 +3,8 @@ import * as stylex from "@stylexjs/stylex";
 import { Effect, Layer, Schema } from "effect";
 import { BrowserHost, Html } from "effect/ui/html";
 
-export const colors = [
-  "#d18b46",
-  "#648ccb",
-  "#8d71b9",
-  "#d47073",
-  "#69887a",
-  "#4da6ae",
-];
 export const pages = {
-  now: ["sun", "Today"],
+  now: ["calendar-clock", "Today"],
   tasks: ["list-todo", "Tasks"],
   projects: ["folders", "Projects"],
   library: ["library-big", "Library"],
@@ -26,34 +18,32 @@ const styles = stylex.create({
   projects: { display: "grid", gap: 2, gridTemplateColumns: "100%" },
   project: { paddingBlock: 10, paddingInline: 15, gap: 15 },
   name: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  dot: { marginLeft: 3 },
   links: { display: "grid", gap: 4 },
   link: {
-    borderRadius: 99,
-    paddingBlock: 11,
+    borderRadius: 8,
+    paddingBlock: 9,
     paddingInline: 13,
     width: "100%",
     justifyContent: "start",
     gap: 13,
     fontSize: 14,
     letterSpacing: "-0.01em",
-    color: "var(--nav)",
+    color: "var(--ink)",
     minWidth: 0,
-    backgroundColor: { default: "transparent", ":hover": "var(--nav-hover)" },
+    backgroundColor: { default: "transparent", ":hover": "var(--hover)" },
   },
   selected: {
     backgroundColor: {
       default: "var(--selected)",
       ":hover": "var(--selected)",
     },
-    color: "var(--green)",
+    color: "var(--ink)",
     fontWeight: 580,
-    boxShadow: "var(--rim), var(--lift)",
   },
   count: {
     marginLeft: "auto",
-    backgroundColor: "var(--count)",
-    borderRadius: 99,
+    color: "var(--dim)",
+    borderRadius: 8,
     paddingBlock: 1,
     paddingInline: 6,
   },
@@ -130,11 +120,8 @@ const Navigation = Html.component({
         .class(stylex.props(styles.projects).className)
         .attr("aria-label", "Projects")
         .children(
-          ...h.props.projects.map(({ name, paused }, index) =>
+          ...h.props.projects.map(({ name, paused }) =>
             link("scope", name, h.props.scope === name).children(
-              h.i
-                .class(stylex.props(styles.dot).className)
-                .style({ backgroundColor: colors[index % colors.length] }),
               h.span.class(stylex.props(styles.name).className).children(name),
               paused ? icon(h, "circle-pause", 15) : "",
             ),
