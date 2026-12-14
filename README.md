@@ -18,6 +18,7 @@ The Rust server binds to IPv4 loopback only. Tasks, answers, project outcomes an
 
 - **Today** starts with four editable suggestions. Set your available time to reorder the queue. An active focus stays first. Due and priority work outrank time fit. Within a tier, personal inputs precede starter suggestions, stalled projects get a boost, and less recently completed projects win ties. Focus time shows the current session. Tomorrow hides a task until the next local day.
 - **Tasks** lets you add, search, complete and restore work. Select “This needs a decision” to record an answer and its reasoning at completion. Search those answers under Decisions. The Google Tasks importer accepts JSON with an `items` array of tasks or lists containing tasks, or a top-level array. It copies open tasks into one selected project with a 30-minute estimate. Existing IDs are skipped. There is no live Google connection or write-back.
+- **Calendar** maps out daily and weekly activity on a color-coded 24-hour timeline, combining Gotham focus sessions, Chrome extension samples, Mac desktop capture (when enabled) and manual logs. Any unaccounted elapsed time is marked Unknown and can be logged in one click, and sleep intervals can be logged manually or imported from JSON.
 - **Projects** lets you pause work and record an outcome for the current Monday–Sunday week. Advanced and reached outcomes require evidence. A task completion alone does not count as a verified outcome.
 - **Library** reads local Git branches from checkouts up to four levels below `~/code`, plus local Codex, T3 Code, OpenCode and Claude Code metadata. It reads session titles or filenames and paths, with no transcript analysis. Sources can overlap. Database layouts are version-dependent. Load GitHub reads repository metadata using your signed-in `gh` CLI. Results stay in the page until you create a task from one.
 - **Review** tracks recorded interactions and feedback separately from project progress. Ratings are editable per task per local day. The same issue reported on two days in a week suggests a change. The prototype uses explicit rules, with no external model calls, notifications or automatic changes to those rules.
@@ -34,15 +35,9 @@ Run `bun run extension` to build with WXT after installing dependencies. At `chr
 
 Use `bun run extension:dev` for WXT live reload in a development browser. Run `bun run extension:zip` to build a versioned Chrome archive in `.output`.
 
-Start an updated Gotham instance and choose one destination in the popup.
+Start Gotham locally (either the Mac app on port `4782` or the web server on port `4781`) and click the extension icon. The extension detects the running local app automatically. If neither is running, it shows **Disconnected** and asks you to run the app.
 
-| Destination | Port | Setup |
-| --- | --- | --- |
-| Mac app | 4782 | Run `bun run dev` or launch the rebuilt desktop app. The first instance to bind this port owns it. |
-| Web server | 4781 | Run `bun run start`. Match any custom `GOTHAM_PORT`. |
-| Remote server | 4783 (example) | Run `GOTHAM_PORT=4783 bun run start` on the host. On the Mac keep `ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:4783:127.0.0.1:4783 air` running, substituting your SSH host. Both port numbers must match. |
-
-Paste the destination’s `~/.gotham/browser.key` into Connection and select Connect. For a custom workspace use `$GOTHAM_DATA/browser.key`. Keep this secret private. Only use ports owned by Gotham or your SSH tunnel. The extension stores the key in local Chrome storage until you forget or replace the connection. To revoke keys, stop all instances for that workspace, remove its browser.key and restart. Keep the web server on loopback because the main plan API still has no login.
+The first time a browser connects, Gotham opens a `localhost` pairing window and asks you to create or verify a Passkey (such as Touch ID). Once verified, the extension stores the workspace token in local Chrome storage and connects automatically on future opens. To revoke access, stop Gotham for that workspace, remove `~/.gotham/browser.key`, and restart (or click **Disconnect** in the extension header).
 
 The popup shows the next action and its reason. Review the editable page title, link, notes, project and estimate before saving. Links omit credentials, query and fragment. Paths and titles can still be sensitive. Refresh Gotham to see new tasks. Switching workspaces does not copy data. Offline saves require a retry.
 
@@ -65,6 +60,15 @@ Window titles are off by default and require Accessibility permission. They can 
 The desktop recorder uses a separate owner-only SQLite file at `~/.gotham/activity.sqlite` or inside `GOTHAM_DATA`. It is unencrypted and may be included in system backups. Gotham prunes intervals ending more than 30 days ago at startup and hourly while running. The browser server does not expose this database. No screenshots, typed text, clipboard contents or remote uploads are part of this recorder.
 
 Run `bun test web` for the daily time calculations in addition to the checks above.
+
+## Android app (NitroUI)
+
+The Android app lives in `mobile/` and is built with NitroUI (`0.6.1`) and local Kotlin Nitro modules under `mobile/Modules/GothamNative/`.
+
+- **Build and run**: Set `ANDROID_HOME` (for example `/opt/homebrew/share/android-commandlinetools`), install dependencies in `mobile/` with `bun install`, then run `bun run android` (or `ANDROID_HOME=/opt/homebrew/share/android-commandlinetools ./gradlew assembleDebug` inside `mobile/android/`).
+- **Pair with Gotham**: Open the **Health** view in Gotham web or desktop to reveal or copy `~/.gotham/mobile.key` (or `$GOTHAM_DATA/mobile.key`). Over USB, run `adb reverse tcp:4781 tcp:4781` and keep `http://127.0.0.1:4781`; on the Android emulator, use `http://10.0.2.2:4781`. The Mac desktop app also serves `/mobile/*` on port `4782`.
+- **Sleep and opt-in breathing listening**: Passive sleep schedule estimation uses overnight screen-off transitions without opening the microphone. Breathing pattern listening is off by default; it only starts a `microphone` foreground service with a persistent notification and one-tap **Stop listening** control when you start a breathing session or arm a bedtime window, processes audio strictly in memory on-device, and can auto-stop when the phone unlocks.
+- **Meal photos and nutrition estimation**: Captured or picked meal photos are scaled on-device, queued offline if the server is unreachable, and uploaded to `/mobile/meals` with the confirmed eating time and optional note. Configure vision analysis on the server with `GEMINI_API_KEY`, `OPENAI_API_KEY` (and optional `GOTHAM_VISION_URL`), or `OLLAMA_HOST` / `GOTHAM_OLLAMA_URL` (override with `GOTHAM_VISION_PROVIDER` and `GOTHAM_VISION_MODEL`, or set `GOTHAM_VISION_PROVIDER=none` to keep meals `pending`).
 
 ## Product direction
 
