@@ -6,33 +6,20 @@
   <header>
     <strong
       ><img src="/icon/48x48.png" width="24" height="24" alt="" />Gotham</strong
-    ><button id="options">Connection</button>
+    ><button id="disconnect" hidden>Disconnect</button>
   </header>
   <p role="status" id="status"></p>
-  <form id="connection" hidden>
-    <label
-      >Loopback port<input
-        type="number"
-        min="1"
-        max="65535"
-        id="port"
-        value="4782"
-        required
-    /></label>
-    <small
-      >Use 4782 for the Mac app or 4781 for the web server. For SSH, forward the
-      same port on both ends.</small
-    >
-    <label
-      >Workspace key<input id="key" type="password" autocomplete="off" required
-    /></label>
-    <small
-      >Paste the contents of ~/.gotham/browser.key from your chosen
-      machine.</small
-    >
-    <button class="primary">Connect</button>
-    <button type="button" id="forget">Forget connection</button>
-  </form>
+  <section id="disconnected" hidden>
+    <h2>Disconnected</h2>
+    <small>Please run the Gotham app.</small>
+    <button class="primary" id="retry">Retry</button>
+  </section>
+  <section id="pair" hidden>
+    <h2>Verify with passkey</h2>
+    <small>Approve in the Gotham window to connect this browser.</small>
+    <p id="pair-code" class="code" hidden></p>
+    <button class="primary" id="open-pair">Open passkey window</button>
+  </section>
   <main hidden id="panel">
     <section>
       <small id="meta"></small>

@@ -26,7 +26,7 @@ export default defineConfig({
     incognito: "not_allowed",
     permissions: ["activeTab", "storage", "alarms"],
     optional_permissions: ["tabs", "idle"],
-    host_permissions: ["http://127.0.0.1/*"],
+    host_permissions: ["http://127.0.0.1/*", "http://localhost/*"],
     icons,
     action: {
       default_icon: icons,
