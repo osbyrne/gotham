@@ -18,6 +18,28 @@ The Rust server binds to IPv4 loopback only. Tasks, answers, project outcomes an
 
 Run `bun run check`, `cargo test --workspace --locked` and `cargo clippy --workspace --locked --all-targets -- -D warnings`. For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run dev`. The app bundles [Geist](web/public/geist-LICENSE) and a subset of [Lucide](web/public/lucide-LICENSE) locally.
 
+## Chrome extension
+
+Run `bun run extension` after installing dependencies. At `chrome://extensions`, enable Developer mode, choose Load unpacked and select `browser-dist`. Reload the extension there after rebuilding.
+
+Start an updated Gotham instance and choose one destination in the popup.
+
+| Destination | Port | Setup |
+| --- | --- | --- |
+| Mac app | 4782 | Run `bun run dev` or launch the rebuilt desktop app. The first instance to bind this port owns it. |
+| Web server | 4781 | Run `bun run start`. Match any custom `GOTHAM_PORT`. |
+| Remote server | 4783 (example) | Run `GOTHAM_PORT=4783 bun run start` on the host. On the Mac keep `ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:4783:127.0.0.1:4783 air` running, substituting your SSH host. Both port numbers must match. |
+
+Paste the destination’s `~/.gotham/browser.key` into Connection and select Connect. For a custom workspace use `$GOTHAM_DATA/browser.key`. Keep this secret private. Only use ports owned by Gotham or your SSH tunnel. The extension stores the key in local Chrome storage until you forget or replace the connection. To revoke keys, stop all instances for that workspace, remove its browser.key and restart. Keep the web server on loopback because the main plan API still has no login.
+
+The popup shows the next action and its reason. Review the editable page title, link, notes, project and estimate before saving. Links omit credentials, query and fragment. Paths and titles can still be sensitive. Refresh Gotham to see new tasks. Switching workspaces does not copy data. Offline saves require a retry.
+
+Site activity starts off. Start sampling requests tab and idle access. Once per minute it checks the focused normal window while the computer is active and sends only the active web hostname. Incognito, IP addresses, local single-label names, .local, localhost and excluded domains and subdomains are skipped. Hostnames may still reveal private information. Missed samples are dropped. Today shows the five most sampled sites using the destination's clock. These counts are approximate and do not establish progress.
+
+Stop sampling and Clear site history in the extension to erase samples for the whole connected workspace. Mac capture controls are independent. Changing destinations turns sampling off. Gotham stores at most one sample per minute in gotham.sqlite and prunes samples older than 30 days on browser requests. Saved tasks remain until deleted separately.
+
+Run `bun test web extension` for frontend tests.
+
 ## Background activity on macOS
 
 Open Activity in the Mac app and choose Start capture. Closing the window leaves Gotham running. The menu bar shows capture status and offers Open Gotham, Pause capture or Start capture, and Quit Gotham. Pause persists across launches. Quit stops the process but keeps the capture preference. Open at login uses the packaged app on macOS 13 or later. To disable it, turn it off in Activity or in System Settings → General → Login Items.

@@ -1,0 +1,101 @@
+:root {
+  color-scheme: light dark;
+  font: 14px/1.4 system-ui;
+  --line: color-mix(in srgb, CanvasText 18%, Canvas);
+}
+body {
+  width: 334px;
+  margin: 16px;
+}
+header,
+div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+strong {
+  font-size: 19px;
+  letter-spacing: -0.7px;
+}
+h2 {
+  font-size: 16px;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+small {
+  display: block;
+  color: color-mix(in srgb, CanvasText 72%, Canvas);
+  font-size: 12px;
+}
+section,
+details {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+label,
+button,
+summary {
+  font-size: 13px;
+  font-weight: 500;
+}
+label {
+  display: block;
+  margin: 10px 0 4px;
+}
+button,
+input,
+textarea,
+select {
+  background: Canvas;
+  color: CanvasText;
+  border: 1px solid var(--line);
+  padding: 7px 9px;
+  border-radius: 7px;
+  font-family: inherit;
+}
+input:not([type="checkbox"]),
+textarea,
+select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+  font-size: 14px;
+}
+textarea {
+  resize: vertical;
+}
+div label:first-child {
+  flex: 1;
+  min-width: 0;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button:hover {
+  border-color: CanvasText;
+}
+button:disabled {
+  opacity: 0.55;
+}
+.primary {
+  width: 100%;
+  background: CanvasText;
+  color: Canvas;
+  margin: 10px 0 4px;
+  padding: 10px;
+}
+p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+p:empty {
+  display: none;
+}
+summary {
+  margin-bottom: 8px;
+}

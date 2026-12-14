@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Gotham</title>
+  <link rel="stylesheet" href="popup.css" />
+  <header>
+    <strong>Gotham</strong><button id="options">Connection</button>
+  </header>
+  <p role="status" id="status"></p>
+  <form id="connection" hidden>
+    <label
+      >Loopback port<input
+        type="number"
+        min="1"
+        max="65535"
+        id="port"
+        value="4782"
+        required
+    /></label>
+    <small
+      >Use 4782 for the Mac app or 4781 for the web server. For SSH, forward the
+      same port on both ends.</small
+    >
+    <label
+      >Workspace key<input id="key" type="password" autocomplete="off" required
+    /></label>
+    <small
+      >Paste the contents of ~/.gotham/browser.key from your chosen
+      machine.</small
+    >
+    <button class="primary">Connect</button>
+    <button type="button" id="forget">Forget connection</button>
+  </form>
+  <main hidden id="panel">
+    <section>
+      <small id="meta"></small>
+      <h2 id="next"></h2>
+      <small id="reason"></small>
+    </section>
+    <form id="capture">
+      <label>New task<input id="title" maxlength="300" required /></label>
+      <label
+        >Link and notes<textarea
+          id="notes"
+          rows="2"
+          maxlength="10000"
+        ></textarea>
+      </label>
+      <div>
+        <label>Project<select id="project" required></select></label>
+        <label
+          >Minutes<input
+            id="minutes"
+            type="number"
+            value="30"
+            min="1"
+            max="1440"
+            required
+        /></label>
+      </div>
+      <label
+        ><input id="decision" type="checkbox" /> This needs a decision</label
+      >
+      <button class="primary" id="save">Save to Gotham</button>
+    </form>
+  </main>
+  <details id="sites" hidden>
+    <summary>Site activity</summary>
+    <small
+      >Sample the focused hostname once a minute while active. Sends to the
+      connected workspace, independently of Mac capture.</small
+    >
+    <label
+      >Exclude domains and subdomains<input
+        id="excluded"
+        placeholder="example.org, work.example"
+    /></label>
+    <button id="toggle">Start sampling</button>
+    <p id="counts"></p>
+    <button id="clear">Clear site history</button>
+  </details>
+  <script type="module" src="popup.js"></script>
+</html>

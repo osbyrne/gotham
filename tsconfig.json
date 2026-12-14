@@ -6,7 +6,7 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["vite/client", "bun"]
+    "types": ["vite/client", "bun", "chrome"]
   },
-  "include": ["web/**/*.ts", "vite.config.ts"]
+  "include": ["web/**/*.ts", "extension/**/*.ts", "vite.config.ts"]
 }
