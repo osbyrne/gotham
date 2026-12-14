@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import * as stylex from "@stylexjs/stylex";
 import { Effect, Layer, Schema } from "effect";
 import { BrowserHost, Html } from "effect/ui/html";
@@ -15,6 +16,9 @@ export const pages = {
   tasks: ["list-todo", "Tasks"],
   projects: ["folders", "Projects"],
   library: ["library-big", "Library"],
+  ...(isTauri() && navigator.platform.startsWith("Mac")
+    ? { activity: ["clock-3", "Activity"] }
+    : {}),
   review: ["chart-no-axes-column", "Review"],
 };
 
@@ -149,7 +153,8 @@ const Toolbar = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) => {
-    const [glyph, label] = pages[h.props.page as keyof typeof pages];
+    const [glyph, label] =
+      pages[h.props.page as keyof typeof pages] ?? pages.now;
     return h.header(
       h.nav
         .class("dock")

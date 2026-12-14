@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+import { dayBounds, totals, elapsed } from "./activity";
 import { api } from "./api";
 import { colors, pages } from "./navigation";
 if (import.meta.env.DEV) import("virtual:stylex:runtime");
@@ -102,7 +104,10 @@ function render() {
     scope,
   });
   $("gotham-toolbar").page = page;
-  $("#view").innerHTML = { now, tasks, projects, library, review }[page]();
+  $("#view").innerHTML = { now, tasks, projects, library, review, activity }[
+    page
+  ]();
+  if (page === "activity") refreshActivity();
   if (page === "now" && $("#landscape")) landscape();
   if (page === "library" && !loaded) loadLibrary();
   if (page === "tasks" || page === "library") list();
@@ -210,6 +215,108 @@ function projects() {
       .join("")}</div>`
   );
 }
+let offset = 0,
+  activityRequest = 0;
+function activity() {
+  return '<p id="activity">Loading activity…</p>';
+}
+async function refreshActivity(action = "read") {
+  const request = ++activityRequest;
+  const { day, until } = dayBounds(offset);
+  try {
+    const data = await invoke("activity", { action, day, until });
+    if (page !== "activity" || request !== activityRequest) return;
+    const { active, idle, apps, rows } = totals(data.events, day, until);
+    const toggle = (id, on, label) =>
+      btn(
+        "capture",
+        label + " · " + (on ? "On" : "Off"),
+        on ? "chip chosen" : "chip",
+        id + (on ? "-off" : "-on"),
+      );
+    const labels = {
+      locked: "Locked or display asleep",
+      idle: "Idle",
+      wake: "Mac woke",
+      sleep: "Mac went to sleep",
+      excluded: "Excluded",
+    };
+    const time = new Intl.DateTimeFormat(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    const stamp = new Date(day * 1000).toLocaleDateString(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    });
+    const selected = document.activeElement?.dataset;
+    $("#view").innerHTML =
+      title(
+        "Activity",
+        data.failed
+          ? "Could not save activity."
+          : data.enabled
+            ? "Recording on this Mac · 30-day local history"
+            : "Capture paused · 30-day local history",
+        btn(
+          "capture",
+          data.enabled ? "Pause capture" : "Start capture",
+          "primary",
+          data.enabled ? "pause" : "start",
+        ),
+      ) +
+      `<div class="tools">${toggle("titles", data.titles, "Window titles")}${toggle("login", data.login, "Open at login")}${btn("capture", "Clear history", "link", "clear")}</div>
+ <p>${data.titles && !data.trusted ? "Allow Gotham in System Settings → Privacy & Security → Accessibility to record titles. " : ""}Idle after two minutes without input. Closing this window keeps Gotham running.</p>
+ <div class="tools">${offset > -30 ? btn("day", "←", "icon", "-1", "Previous day") : ""}<strong>${stamp}</strong>${offset < 0 ? btn("day", icon("chevron-right"), "icon", "1", "Next day") + btn("day", "Today", "link", "0") : ""}</div>
+ <div class="stats">${[
+   ["Active", elapsed(active)],
+   ["Idle", elapsed(idle)],
+   ["Apps", apps.length],
+ ]
+   .map(
+     ([label, value]) =>
+       `<section class="panel"><small>${label}</small><h2>${value}</h2></section>`,
+   )
+   .join("")}</div>
+ <div class="split"><div><h3>Timeline</h3>${
+   rows
+     .slice(0, limit)
+     .map(
+       (r) =>
+         `<div class="record"><small>${time.format(r.start * 1000)}</small><div><strong>${esc(r.app || labels[r.kind])}</strong><small>${esc(r.title)}</small></div><small>${r.seconds ? elapsed(r.seconds) : ""}</small></div>`,
+     )
+     .join("") || '<p class="empty">No activity recorded this day.</p>'
+ }
+ ${rows.length > limit ? btn("capture", "Show more", "secondary", "more") : ""}</div>
+ <div><h3>Active time by app</h3>${apps.map(([app, seconds]) => `<div class="record"><div>${esc(app)}</div><strong>${elapsed(seconds)}</strong></div>`).join("") || "<p>No active time.</p>"}</div></div>`;
+    if (selected?.op)
+      [...$("#view").querySelectorAll("button")]
+        .find(
+          (b) => b.dataset.op === selected.op && b.dataset.id === selected.id,
+        )
+        ?.focus({ preventScroll: true });
+  } catch (error) {
+    if (page === "activity") {
+      if ($("#activity")) $("#activity").textContent = "Activity unavailable.";
+      toast(String(error));
+    }
+  }
+}
+setInterval(() => {
+  if (page === "activity" && !document.hidden && !dialog.open && !busy)
+    refreshActivity();
+}, 10000);
+async function capture(action) {
+  busy = true;
+  try {
+    await refreshActivity(action);
+  } finally {
+    busy = false;
+  }
+}
+
 function review() {
   const w = state.week,
     r = state.reviews.find((s) => s.week === w),
@@ -466,6 +573,30 @@ document.addEventListener("click", (e) => {
       break;
     case "menu":
       document.body.classList.toggle("menu");
+      break;
+    case "day":
+      offset = id ? Math.max(-30, Math.min(0, offset + id)) : 0;
+      limit = 60;
+      refreshActivity();
+      break;
+    case "capture":
+      if (key === "more") {
+        limit += 60;
+        refreshActivity();
+      } else if (key === "clear" || key === "titles-on") {
+        const clear = key === "clear";
+        modal(
+          clear ? "Clear all activity?" : "Record window titles?",
+          clear
+            ? "<p>Delete the entire local activity history. Capture settings stay unchanged.</p>"
+            : "<p>Titles can include private document names, messages and browser pages. Gotham stores them in local SQLite for up to 30 days. Accessibility permission is required.</p>",
+          clear ? "Clear history" : "Enable titles",
+          async () => {
+            dialog.close();
+            await capture(key);
+          },
+        );
+      } else capture(key);
       break;
     case "page":
       go(key);
