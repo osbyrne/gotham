@@ -49,6 +49,11 @@ const vite = await createServer({
 });
 await vite.listen();
 vite.printUrls();
+const waiting = new Set(["desktop", "web"]);
+vite.ws.on("gotham:plan-rendered", (surface) => {
+  if (waiting.delete(surface))
+    console.log(`Gotham plan rendered in ${surface}`);
+});
 
 let backend;
 async function rebuild() {
@@ -130,6 +135,10 @@ extension.ws.on("wxt:background-initialized", () => {
 });
 await extension.start();
 let browser = launchBrowser();
+setTimeout(() => {
+  if (waiting.size)
+    console.warn(`Still waiting for the plan in ${[...waiting].join(", ")}`);
+}, 15000);
 async function restartBrowser() {
   stop(browser);
   await browser.done;

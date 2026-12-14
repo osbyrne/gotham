@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { dayBounds, totals, elapsed } from "./activity";
 import { api } from "./api";
 import { pages } from "./navigation";
@@ -69,6 +69,11 @@ async function send(data = { op: "read" }, message = "", undo = "") {
     }
     dialog.close();
     render();
+    if (import.meta.hot && data.op === "read" && $("#view").childElementCount)
+      import.meta.hot.send(
+        "gotham:plan-rendered",
+        isTauri() ? "desktop" : "web",
+      );
     if (data.op === "import")
       toast(
         `Added ${state.added} tasks. Skipped ${data.tasks.length - state.added} duplicates.`,
