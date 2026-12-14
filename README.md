@@ -2,6 +2,12 @@
 
 Gotham helps me choose what deserves my attention and keep several projects moving in parallel. Its first screen answers “What’s the next decision to make or thing to do?”
 
+## Fast iteration on macOS
+
+Run `bun run iterate` after installing dependencies. This starts the desktop app and opens [the live website](http://127.0.0.1:1420) with the development extension in a separate Chrome for Testing profile. It uses Node 22.17 or newer and looks for Playwright’s cached Chrome for Testing binary. Set `GOTHAM_CHROME` to override the executable path.
+
+Vite updates both interfaces, WXT reloads the extension, and Rust changes rebuild and restart the affected processes. Quit the packaged app first so the development app can own the recorder. Press Ctrl+C to stop the session. Packaging changes such as Control Center still need `bun run desktop`.
+
 ## Local prototype
 
 Install dependencies with `bun install --frozen-lockfile`. On macOS, run `bun run dev` for the Tauri desktop app with Vite live reload. Run `bun run desktop` to package `target/release/bundle/macos/Gotham.app`. Both Rust packages share the workspace lockfile and target directory. The desktop app calls the Rust library through Tauri commands. The shared navigation and toolbar use Effect UI and StyleX. The existing page views still use JavaScript and CSS.

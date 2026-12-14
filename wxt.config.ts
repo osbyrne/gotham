@@ -11,8 +11,13 @@ export default defineConfig({
   srcDir: "extension",
   publicDir: "extension/public",
   imports: false,
+  watchOptions: {
+    ignored: ["**/browser-dist*/**", "**/target/**", "**/dist/**"],
+  },
   outDirTemplate: "../browser-dist{{modeSuffix}}",
-  zip: { artifactTemplate: "{{name}}-{{version}}-{{browser}}{{modeSuffix}}.zip" },
+  zip: {
+    artifactTemplate: "{{name}}-{{version}}-{{browser}}{{modeSuffix}}.zip",
+  },
   manifest: {
     name: "Gotham",
     description:

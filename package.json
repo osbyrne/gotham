@@ -6,6 +6,7 @@
     "extension": "wxt build",
     "extension:dev": "wxt",
     "extension:zip": "wxt zip",
+    "iterate": "node scripts/iterate.mjs",
     "dev": "tauri dev",
     "ui": "vite",
     "build": "vite build",

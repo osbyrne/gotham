@@ -1,0 +1,12 @@
+/web/
+/extension/
+/browser-dist*/
+/dist/
+/.wxt/
+/.output/
+/node_modules/
+/experiments/
+/scripts/
+/README.md
+/wxt.config.ts
+/vite.config.ts
