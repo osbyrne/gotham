@@ -8,7 +8,7 @@ Install dependencies with `bun install --frozen-lockfile`. On macOS, run `bun ru
 
 For browser access, run `bun run start` and open [Gotham](http://127.0.0.1:4781). This builds the frontend into `dist` and starts Axum. Rebuild with `bun run build` after frontend edits and refresh the browser. Use `GOTHAM_PORT` to change the browser server port or `GOTHAM_DATA` to choose another data directory in either mode.
 
-The Rust server binds to IPv4 loopback only. Tasks, answers, project outcomes and ratings live in `~/.gotham/gotham.sqlite` by default. Keep that folder private. It is an ordinary SQLite database. This prototype has no login or remote access and should stay on loopback. Nothing is scheduled at login.
+The Rust server binds to IPv4 loopback only. Tasks, answers, project outcomes and ratings live in `~/.gotham/gotham.sqlite` by default. Keep that folder private. It is an ordinary SQLite database. This prototype has no login or remote access and should stay on loopback. Opening the Mac app at login is optional.
 
 - **Today** starts with four editable suggestions. Set your available time to reorder the queue. An active focus stays first. Due and priority work outrank time fit. Within a tier, personal inputs precede starter suggestions, stalled projects get a boost, and less recently completed projects win ties. Focus time shows the current session. Tomorrow hides a task until the next local day.
 - **Tasks** lets you add, search, complete and restore work. Select “This needs a decision” to record an answer and its reasoning at completion. Search those answers under Decisions. The Google Tasks importer accepts JSON with an `items` array of tasks or lists containing tasks, or a top-level array. It copies open tasks into one selected project with a 30-minute estimate. Existing IDs are skipped. There is no live Google connection or write-back.
@@ -17,6 +17,20 @@ The Rust server binds to IPv4 loopback only. Tasks, answers, project outcomes an
 - **Review** tracks recorded interactions and feedback separately from project progress. Ratings are editable per task per local day. The same issue reported on two days in a week suggests a change. The prototype uses explicit rules, with no external model calls, notifications or automatic changes to those rules.
 
 Run `bun run check`, `cargo test --workspace --locked` and `cargo clippy --workspace --locked --all-targets -- -D warnings`. For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run dev`. The app bundles [Geist](web/public/geist-LICENSE) and a subset of [Lucide](web/public/lucide-LICENSE) locally.
+
+## Background activity on macOS
+
+Open Activity in the Mac app and choose Start capture. Closing the window leaves Gotham running. The menu bar shows capture status and offers Open Gotham, Pause capture or Start capture, and Quit Gotham. Pause persists across launches. Quit stops the process but keeps the capture preference. Open at login uses the packaged app on macOS 13 or later. To disable it, turn it off in Activity or in System Settings → General → Login Items.
+
+To start a fresh packaged instance quietly with capture enabled, run `open -g ~/Applications/Gotham.app --args --background --capture` if installed there. Launch arguments only apply at process startup. One desktop process owns each workspace. To develop alongside the installed app, run `GOTHAM_DATA=$(mktemp -d) bun run dev`.
+
+The recorder checks the foreground app every five seconds and on workspace changes. It stores app names and bundle identifiers, sleep and wake markers, locked or display-off intervals, and idle time after two minutes without input. Active time estimates foreground use. Reading without input can look idle. Gaps over 15 seconds split intervals. A day uses the Mac’s current local time zone. Multiple quick switches can be missed. Passwords, Keychain Access and selected third-party password managers are marked excluded. Those exclusions do not cover sensitive content in other apps.
+
+Window titles are off by default and require Accessibility permission. They can reveal private browsing or document names. Disabling titles stops future collection. Clear history deletes all recorded intervals, including titles, and leaves capture settings unchanged. Pause first to keep the history empty.
+
+The desktop recorder uses a separate owner-only SQLite file at `~/.gotham/activity.sqlite` or inside `GOTHAM_DATA`. It is unencrypted and may be included in system backups. Gotham prunes intervals ending more than 30 days ago at startup and hourly while running. The browser server does not expose this database. No screenshots, typed text, clipboard contents or remote uploads are part of this recorder.
+
+Run `bun test web` for the daily time calculations in addition to the checks above.
 
 ## Product direction
 

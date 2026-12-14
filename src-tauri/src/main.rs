@@ -22,12 +22,35 @@ mod activity;
 
 fn main() {
     let workspace = Workspace::open().expect("Could not open Gotham workspace");
+    #[cfg(target_os = "macos")]
+    let _lock = {
+        use std::os::unix::fs::OpenOptionsExt;
+        let file = std::fs::File::options()
+            .create(true)
+            .append(true)
+            .mode(0o600)
+            .open(workspace.activity_path().with_extension("lock"))
+            .expect("Could not open recorder lock");
+        if let Err(error) = file.try_lock() {
+            eprintln!(
+                "Cannot start another Gotham recorder for this workspace ({error}). Use a separate GOTHAM_DATA for development."
+            );
+            return;
+        }
+        file
+    };
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let builder = builder
         .manage(activity::init(&workspace).expect("Could not open activity database"))
         .setup(|app| {
+            use tauri::Manager;
             activity::setup(app)?;
+            if std::env::args().any(|a| a == "--background")
+                && let Some(window) = app.get_webview_window("main")
+            {
+                window.hide()?;
+            }
             Ok(())
         })
         .on_window_event(|window, event| {

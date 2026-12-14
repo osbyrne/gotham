@@ -251,7 +251,8 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Gotham", true, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause", "Pause capture", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Gotham", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &pause, &quit])?;
+    let indicator = MenuItem::with_id(app, "status", "Checking capture…", false, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&indicator, &open, &pause, &quit])?;
     TrayIconBuilder::new()
         .icon(app.default_window_icon().unwrap().clone())
         .menu(&menu)
@@ -288,6 +289,13 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
                     .unwrap_or((false, true))
             };
             if previous != Some(status) {
+                let _ = indicator.set_text(if status.1 {
+                    "Capture error"
+                } else if status.0 {
+                    "Recording activity"
+                } else {
+                    "Capture paused"
+                });
                 let _ = pause.set_text(if status.0 {
                     "Pause capture"
                 } else {
@@ -313,8 +321,15 @@ pub fn show(app: &tauri::AppHandle) {
     }
 }
 
-pub fn init(workspace: &gotham::Workspace) -> Result<Shared> {
+pub fn init(
+    workspace: &gotham::Workspace,
+) -> std::result::Result<Shared, Box<dyn std::error::Error>> {
     let mut recorder = Recorder::open(&workspace.activity_path())?;
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(
+        workspace.activity_path(),
+        std::fs::Permissions::from_mode(0o600),
+    )?;
     if std::env::args().any(|a| a == "--capture") {
         recorder.change("start")?;
     }
