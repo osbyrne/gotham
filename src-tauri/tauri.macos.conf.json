@@ -1,0 +1,13 @@
+{
+  "build": {
+    "beforeBundleCommand": "sh scripts/control.sh"
+  },
+  "bundle": {
+    "macOS": {
+      "signingIdentity": "-",
+      "files": {
+        "PlugIns/GothamControl.appex": "../target/control/Release/GothamControl.appex"
+      }
+    }
+  }
+}

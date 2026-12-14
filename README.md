@@ -16,6 +16,10 @@ The Rust server binds to IPv4 loopback only. Tasks, answers, project outcomes an
 - **Library** reads local Git branches from checkouts up to four levels below `~/code`, plus local Codex, T3 Code, OpenCode and Claude Code metadata. It reads session titles or filenames and paths, with no transcript analysis. Sources can overlap. Database layouts are version-dependent. Load GitHub reads repository metadata using your signed-in `gh` CLI. Results stay in the page until you create a task from one.
 - **Review** tracks recorded interactions and feedback separately from project progress. Ratings are editable per task per local day. The same issue reported on two days in a week suggests a change. The prototype uses explicit rules, with no external model calls, notifications or automatic changes to those rules.
 
+Packaging the Mac app requires Xcode 26 or newer. On macOS 26 or newer, open the packaged app once, then use Edit Controls in Control Center to add Gotham. The control uses the system hourglass symbol. The menu bar uses a monochrome outline that adapts to its background.
+
+Edit [the hourglass SVG](web/public/gotham.svg) and run `sh scripts/icons.sh` to regenerate the app, menu bar and browser extension icons. Rebuild the desktop and extension packages after regenerating them.
+
 Run `bun run check`, `cargo test --workspace --locked` and `cargo clippy --workspace --locked --all-targets -- -D warnings`. For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run dev`. The app bundles [Geist](web/public/geist-LICENSE) and a subset of [Lucide](web/public/lucide-LICENSE) locally.
 
 ## Chrome extension

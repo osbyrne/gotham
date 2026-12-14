@@ -1,0 +1,49 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ objectVersion = 60;
+ objects = {
+  Project = {
+   isa = PBXProject;
+   buildConfigurationList = ProjectConfigs;
+   compatibilityVersion = "Xcode 15.0";
+   mainGroup = Sources;
+   targets = (Control);
+  };
+  Sources = { isa = PBXGroup; children = (SwiftFile, Product); sourceTree = "<group>"; };
+  SwiftFile = { isa = PBXFileReference; path = GothamControl.swift; sourceTree = "<group>"; lastKnownFileType = sourcecode.swift; };
+  Product = { isa = PBXFileReference; path = GothamControl.appex; sourceTree = BUILT_PRODUCTS_DIR; explicitFileType = "wrapper.app-extension"; };
+  SwiftBuild = { isa = PBXBuildFile; fileRef = SwiftFile; };
+  Compile = { isa = PBXSourcesBuildPhase; files = (SwiftBuild); };
+  Control = {
+   isa = PBXNativeTarget;
+   name = GothamControl;
+   productReference = Product;
+   productType = "com.apple.product-type.app-extension";
+   buildConfigurationList = ControlConfigs;
+   buildPhases = (Compile);
+  };
+  ProjectConfigs = { isa = XCConfigurationList; buildConfigurations = (ProjectRelease); defaultConfigurationName = Release; };
+  ProjectRelease = { isa = XCBuildConfiguration; name = Release; buildSettings = { SDKROOT = macosx; }; };
+  ControlConfigs = { isa = XCConfigurationList; buildConfigurations = (ControlRelease); defaultConfigurationName = Release; };
+  ControlRelease = {
+   isa = XCBuildConfiguration;
+   name = Release;
+   buildSettings = {
+    ALWAYS_SEARCH_USER_PATHS = NO;
+    APPLICATION_EXTENSION_API_ONLY = YES;
+    CODE_SIGN_IDENTITY = "-";
+    CURRENT_PROJECT_VERSION = 0.1.0;
+    ENABLE_APP_SANDBOX = YES;
+    GENERATE_INFOPLIST_FILE = YES;
+    INFOPLIST_FILE = Info.plist;
+    MACOSX_DEPLOYMENT_TARGET = 26.0;
+    MARKETING_VERSION = 0.1.0;
+    PRODUCT_NAME = GothamControl;
+    PRODUCT_BUNDLE_IDENTIFIER = dev.osbyrne.gotham.control;
+    SWIFT_VERSION = 5.0;
+   };
+  };
+ };
+ rootObject = Project;
+}
