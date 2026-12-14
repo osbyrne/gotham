@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "gothamnative"
+  ],
+  "apple": {
+    "moduleName": "GothamNative"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "gothamnative"
+    ],
+    "cxxLibName": "GothamNative"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}

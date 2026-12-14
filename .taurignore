@@ -1,5 +1,6 @@
 /web/
 /extension/
+/mobile/
 /browser-dist*/
 /dist/
 /.wxt/
