@@ -262,7 +262,7 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     let indicator = MenuItem::with_id(app, "status", "Checking capture…", false, None::<&str>)?;
     let menu = Menu::with_items(app, &[&indicator, &open, &pause, &quit])?;
     TrayIconBuilder::new()
-        .icon(app.default_window_icon().unwrap().clone())
+        .icon_templated(tauri::include_image!("icons/menu.png"))
         .menu(&menu)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show(app),

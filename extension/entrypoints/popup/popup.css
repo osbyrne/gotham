@@ -14,6 +14,11 @@ div {
   justify-content: space-between;
   gap: 12px;
 }
+header strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 strong {
   font-size: 19px;
   letter-spacing: -0.7px;
