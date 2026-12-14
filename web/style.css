@@ -48,7 +48,6 @@ p {
 body {
   min-height: 100dvh;
 }
-aside,
 .checkin,
 .panel,
 dialog,
@@ -235,15 +234,32 @@ header div,
 .task-info small {
   flex-wrap: wrap;
 }
-aside {
+#rail {
   position: fixed;
-  inset: 16px auto 16px 16px;
-  width: calc(var(--side) - 16px);
+  inset: 0 auto 0 0;
+  width: 52px;
+  z-index: 5;
+}
+#toggle {
+  position: absolute;
+  top: 16px;
+  left: 12px;
+  padding: 8px;
+  border-radius: 8px;
+  color: var(--ink);
+  z-index: 1;
+}
+aside:not([hidden]) {
   display: flex;
   flex-direction: column;
-  padding: 0 12px;
+  width: var(--side);
+  height: 100%;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+gotham-navigation {
   overflow: auto;
-  z-index: 5;
+  padding: 4px 12px 16px;
 }
 .brand {
   font-size: 17px;
@@ -251,7 +267,7 @@ aside {
   font-weight: 650;
   height: 68px;
   flex-shrink: 0;
-  padding: 0 10px 0 7px;
+  padding-left: 60px;
   gap: 9px;
   color: var(--ink);
 }
@@ -265,6 +281,9 @@ aside .label {
 }
 
 main {
+  margin-left: 52px;
+}
+.menu main {
   margin-left: var(--side);
 }
 header {
@@ -622,7 +641,6 @@ footer button:last-child {
   text-decoration: underline;
   color: var(--surface);
 }
-.mobile,
 #shade {
   display: none;
 }
@@ -635,9 +653,7 @@ footer button:last-child {
   :root {
     --side: 210px;
   }
-  aside {
-    padding: 0 11px;
-  }
+
   .checkin {
     padding: 18px;
   }
@@ -647,9 +663,10 @@ footer button:last-child {
 }
 @media (max-width: 900px) {
   :root {
-    --side: 0px;
+    --side: min(250px, 85vw);
   }
   html {
+    scroll-padding-top: 64px;
     scroll-padding-bottom: calc(98px + env(safe-area-inset-bottom));
   }
   #view {
@@ -685,15 +702,24 @@ footer button:last-child {
   .menu .dock {
     visibility: hidden;
   }
-  .mobile {
-    display: flex;
+  gotham-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface);
   }
-  aside {
-    display: none;
-    width: 230px;
+  #rail {
+    width: 12px;
   }
-  .menu aside {
-    display: flex;
+  #toggle {
+    top: 14px;
+  }
+  main,
+  .menu main {
+    margin-left: 0;
+  }
+  main header {
+    padding-left: 60px;
   }
   .menu #shade {
     display: block;

@@ -88,7 +88,7 @@ function go(name, projectName = "") {
   query = "";
   limit = 60;
   source = "";
-  document.body.classList.remove("menu");
+  dismissSidebar();
   window.scrollTo(0, 0);
   render();
 }
@@ -562,9 +562,6 @@ document.addEventListener("click", (e) => {
     case "search":
       searchTasks();
       break;
-    case "menu":
-      document.body.classList.toggle("menu");
-      break;
     case "day":
       offset = id ? Math.max(-30, Math.min(0, offset + id)) : 0;
       limit = 60;
@@ -725,9 +722,54 @@ function searchTasks() {
   if (page !== "tasks" || scope) go("tasks");
   $("#query").focus();
 }
+const rail = $("#rail");
+const toggle = $("#toggle");
+const sidebar = $("#sidebar");
+const narrow = matchMedia("(max-width: 900px)");
+let pinned = false;
+
+function showSidebar(open) {
+  if (!open && sidebar.contains(document.activeElement)) toggle.focus();
+  $("main").inert = narrow.matches && pinned;
+  sidebar.hidden = !open;
+  toggle.setAttribute("aria-expanded", String(open));
+  document.body.classList.toggle("menu", pinned);
+}
+
+function toggleSidebar() {
+  pinned = !pinned;
+  showSidebar(pinned);
+}
+
+function dismissSidebar() {
+  if (narrow.matches) pinned = false;
+  showSidebar(pinned);
+}
+
+toggle.addEventListener("click", toggleSidebar);
+$("#shade").addEventListener("click", dismissSidebar);
+narrow.addEventListener("change", () => {
+  pinned = false;
+  showSidebar(false);
+});
+rail.addEventListener("pointerenter", (e) => {
+  if (e.pointerType === "mouse" && !dialog.open) showSidebar(true);
+});
+rail.addEventListener("pointerleave", () => {
+  if (!pinned && !sidebar.matches(":focus-within")) showSidebar(false);
+});
+rail.addEventListener("focusout", (e) => {
+  if (!pinned && !rail.contains(e.relatedTarget) && !rail.matches(":hover"))
+    showSidebar(false);
+});
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") document.body.classList.remove("menu");
-  if ((e.metaKey || e.ctrlKey) && e.key === "k" && !dialog.open) {
+  if (dialog.open) return;
+  if (e.key === "Escape") dismissSidebar();
+  if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key === "b") {
+    e.preventDefault();
+    if (!e.repeat) toggleSidebar();
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key === "k") {
     e.preventDefault();
     searchTasks();
   }

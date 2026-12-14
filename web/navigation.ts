@@ -157,18 +157,7 @@ const Toolbar = Html.component({
               .children(icon(h, glyph, 19), title),
           ),
         ),
-      h.div(
-        h.button
-          .class("icon", "mobile")
-          .attrs({
-            "data-op": "menu",
-            "aria-label": "Open navigation",
-            title: "Open navigation",
-          })
-          .children(icon(h, "menu", 22)),
-        icon(h, glyph, 18),
-        label,
-      ),
+      h.div(icon(h, glyph, 18), label),
       h.div(
         h.button
           .class("secondary", "quick-search")
