@@ -1152,7 +1152,9 @@ dependencies = [
 name = "gotham-desktop"
 version = "0.1.0"
 dependencies = [
+ "cc",
  "gotham",
+ "rusqlite",
  "serde_json",
  "tauri",
  "tauri-build",

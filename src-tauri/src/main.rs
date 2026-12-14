@@ -17,10 +17,42 @@ fn github() -> Result<Value, &'static str> {
     library::github().map_err(|_| "GitHub unavailable. Check your gh login.")
 }
 
+#[cfg(target_os = "macos")]
+mod activity;
+
 fn main() {
-    tauri::Builder::default()
-        .manage(Workspace::open().expect("Could not open Gotham workspace"))
-        .invoke_handler(tauri::generate_handler![plan, local_library, github])
-        .run(tauri::generate_context!())
-        .expect("Could not start Gotham");
+    let workspace = Workspace::open().expect("Could not open Gotham workspace");
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .manage(activity::init(&workspace).expect("Could not open activity database"))
+        .setup(|app| {
+            activity::setup(app)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && window.hide().is_ok()
+            {
+                api.prevent_close();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            plan,
+            local_library,
+            github,
+            activity::activity
+        ]);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.invoke_handler(tauri::generate_handler![plan, local_library, github]);
+    builder
+        .manage(workspace)
+        .build(tauri::generate_context!())
+        .expect("Could not start Gotham")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                activity::show(_app);
+            }
+        });
 }

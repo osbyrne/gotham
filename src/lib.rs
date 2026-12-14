@@ -25,6 +25,9 @@ impl PlanError {
 }
 
 impl Workspace {
+    pub fn activity_path(&self) -> PathBuf {
+        self.db.with_file_name("activity.sqlite")
+    }
     pub fn plan(&self, input: store::Request) -> Result<serde_json::Value, PlanError> {
         let mut db = store::open(&self.db).map_err(|_| PlanError::Unavailable)?;
         store::handle(&mut db, input).map_err(|error| {
