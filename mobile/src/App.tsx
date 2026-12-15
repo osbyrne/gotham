@@ -8,9 +8,11 @@ import {
   flushOfflineQueues,
   loadSleepPreferences,
 } from './api'
+import calendarIcon from './assets/icons/calendar.svg'
 import mealsIcon from './assets/icons/meals.svg'
 import serverIcon from './assets/icons/server.svg'
 import sleepIcon from './assets/icons/sleep.svg'
+import { CalendarScreen } from './screens/CalendarScreen'
 import { MealsScreen } from './screens/MealsScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { SleepScreen } from './screens/SleepScreen'
@@ -59,6 +61,12 @@ export function App() {
   return (
     <NavigationContainer>
       <Tab.Navigator>
+        <Tab.Screen
+          name="Calendar"
+          options={{ tabBarIcon: calendarIcon }}
+        >
+          {() => <CalendarScreen summary={summary} onSyncComplete={syncAll} />}
+        </Tab.Screen>
         <Tab.Screen
           name="Sleep"
           options={{ tabBarIcon: sleepIcon }}
