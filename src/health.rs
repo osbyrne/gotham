@@ -18,7 +18,7 @@ use crate::vision::{self, NutritionEstimate, VisionConfig};
 use axum::{
     Json, Router,
     body::Body,
-    extract::{DefaultBodyLimit, Path as AxumPath, Request, State},
+    extract::{DefaultBodyLimit, Path as AxumPath, Query, Request, State},
     http::{HeaderMap, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -611,6 +611,91 @@ pub fn build_health_summary(
     }))
 }
 
+pub fn build_mobile_calendar(db: &mut Connection, start: i64, end: i64) -> Result<Value> {
+    ensure!(end > start && end - start <= 32 * 86400, "Invalid range");
+    ensure_schema(db)?;
+    let cal = crate::calendar::handle(db, crate::calendar::Request::Read { start, end })?;
+
+    let hist_start = start - 14 * 86400;
+    let history_entries = store::rows(
+        db,
+        "SELECT id, start_ts, end_ts, category, title, project, notes, source, external_id
+         FROM calendar_entry
+         WHERE end_ts > ?1 AND start_ts < ?2
+         ORDER BY start_ts, id
+         LIMIT 500",
+        params![hist_start, end],
+    )?;
+
+    let hist_min_start = hist_start.div_euclid(60);
+    let hist_min_end = (end + 59).div_euclid(60);
+    let mut stmt = db.prepare(
+        "SELECT DISTINCT minute FROM browser_sample
+         WHERE minute >= ?1 AND minute < ?2
+         ORDER BY minute
+         LIMIT 20000",
+    )?;
+    let history_browser_minutes: Vec<i64> = stmt
+        .query_map(params![hist_min_start, hist_min_end], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+
+    let sleep_sessions = store::rows(
+        db,
+        "SELECT id, external_id, started_at, ended_at, duration_minutes, mode, breathing_enabled,
+                avg_breathing_bpm, min_breathing_bpm, max_breathing_bpm, breathing_regularity,
+                disturbance_count, pause_event_count, ambient_db_avg, confidence, notes, created_at
+         FROM sleep_session
+         ORDER BY ended_at DESC, id DESC
+         LIMIT 60",
+        [],
+    )?;
+    let recent_for_schedule = store::rows(
+        db,
+        "SELECT started_at, ended_at, duration_minutes, avg_breathing_bpm
+         FROM sleep_session
+         WHERE date(substr(ended_at,1,10)) >= date('now','localtime','-14 days')
+         ORDER BY ended_at DESC
+         LIMIT 30",
+        [],
+    )?;
+    let sleep_schedule = compute_sleep_schedule(&recent_for_schedule);
+
+    let raw_meals = store::rows(
+        db,
+        "SELECT id, external_id, eaten_at, mime_type, note, status, provider, summary, items_json,
+                calories_kcal, protein_g, carbs_g, fat_g, fiber_g, confidence, error, created_at, analyzed_at
+         FROM meal_entry
+         ORDER BY eaten_at DESC, id DESC
+         LIMIT 120",
+        [],
+    )?;
+    let meals: Vec<Value> = raw_meals
+        .into_iter()
+        .map(|mut m| {
+            let items: Value = m["items_json"]
+                .as_str()
+                .and_then(|s| serde_json::from_str(s).ok())
+                .unwrap_or_else(|| json!([]));
+            if let Some(obj) = m.as_object_mut() {
+                obj.remove("items_json");
+                obj.insert("items".into(), items);
+            }
+            m
+        })
+        .collect();
+
+    Ok(json!({
+        "entries": cal["entries"],
+        "browser_samples": cal["browser_samples"],
+        "active_focus": cal["active_focus"],
+        "history_entries": history_entries,
+        "history_browser_minutes": history_browser_minutes,
+        "sleep_schedule": sleep_schedule,
+        "sleep_sessions": sleep_sessions,
+        "meals": meals,
+    }))
+}
+
 #[cfg(feature = "server")]
 pub fn current_vision_provider_name() -> Option<&'static str> {
     VisionConfig::from_env().map(|c| c.provider.as_str())
@@ -783,6 +868,29 @@ async fn mobile_ping() -> Json<Value> {
 }
 
 #[cfg(feature = "server")]
+#[derive(Deserialize)]
+struct MobileCalendarQuery {
+    start: i64,
+    end: i64,
+}
+
+#[cfg(feature = "server")]
+async fn mobile_calendar(
+    State(state): State<MobileState>,
+    Query(query): Query<MobileCalendarQuery>,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    tokio::task::spawn_blocking(move || {
+        let mut db = store::open(&state.workspace.db)
+            .map_err(|e| (StatusCode::SERVICE_UNAVAILABLE, e.to_string()))?;
+        build_mobile_calendar(&mut db, query.start, query.end)
+            .map(Json)
+            .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+}
+
+#[cfg(feature = "server")]
 async fn mobile_summary(State(state): State<MobileState>) -> Result<Json<Value>, StatusCode> {
     tokio::task::spawn_blocking(move || {
         let mut db = store::open(&state.workspace.db).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
@@ -924,6 +1032,7 @@ pub fn mobile_router(workspace: Workspace) -> Result<Router> {
     let routes = Router::new()
         .route("/mobile/ping", get(mobile_ping))
         .route("/mobile/summary", get(mobile_summary))
+        .route("/mobile/calendar", get(mobile_calendar))
         .route("/mobile/sleep", post(mobile_sleep_upsert))
         .route("/mobile/sleep/{id}", delete(mobile_sleep_delete))
         .route("/mobile/meals", post(mobile_meal_upload))
@@ -1116,6 +1225,32 @@ mod tests {
 
         server.abort();
         let _ = fs::remove_dir_all(&tmp);
+        Ok(())
+    }
+
+    #[test]
+    fn mobile_calendar_combines_entries_sleep_and_meals() -> Result<()> {
+        let mut db = store::open(":memory:".as_ref())?;
+        ensure_schema(&db)?;
+        let start = 1_765_700_000i64;
+        let end = start + 86400;
+        db.execute(
+            "INSERT INTO calendar_entry(start_ts, end_ts, category, title, source)
+             VALUES (?1, ?2, 'focus', 'Deep work', 'manual')",
+            params![start + 3600, start + 7200],
+        )?;
+        db.execute(
+            "INSERT INTO browser_sample(minute, host) VALUES (?1, 'github.com')",
+            params![(start + 9000) / 60],
+        )?;
+        let payload = build_mobile_calendar(&mut db, start, end)?;
+        assert_eq!(payload["entries"].as_array().unwrap().len(), 1);
+        assert_eq!(payload["browser_samples"].as_array().unwrap().len(), 1);
+        assert_eq!(payload["history_entries"].as_array().unwrap().len(), 1);
+        assert_eq!(payload["history_browser_minutes"].as_array().unwrap().len(), 1);
+        assert!(payload["sleep_sessions"].is_array());
+        assert!(payload["meals"].is_array());
+        assert!(build_mobile_calendar(&mut db, end, start).is_err());
         Ok(())
     }
 }
