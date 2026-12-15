@@ -9,6 +9,8 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import com.margelo.nitroui.runtime.NitroActivity
 import com.margelo.nitroui.runtime.NitroActivityInitializer
 import java.lang.ref.WeakReference
@@ -23,10 +25,12 @@ object GothamNativeInitializer : NitroActivityInitializer {
   private var permissionLauncher: ActivityResultLauncher<Array<String>>? = null
   private var takePictureLauncher: ActivityResultLauncher<Uri>? = null
   private var pickMediaLauncher: ActivityResultLauncher<PickVisualMediaRequest>? = null
+  private var scanQrLauncher: ActivityResultLauncher<ScanOptions>? = null
 
   private var pendingPermissions: ((Map<String, Boolean>) -> Unit)? = null
   private var pendingPhotoCapture: ((Boolean) -> Unit)? = null
   private var pendingPhotoPick: ((Uri?) -> Unit)? = null
+  private var pendingQrScan: ((String?) -> Unit)? = null
 
   override fun onCreate(activity: NitroActivity) {
     val ctx = activity.applicationContext
@@ -55,6 +59,14 @@ object GothamNativeInitializer : NitroActivityInitializer {
       val cb = pendingPhotoPick
       pendingPhotoPick = null
       cb?.invoke(uri)
+    }
+
+    scanQrLauncher = activity.registerForActivityResult(
+      ScanContract()
+    ) { result ->
+      val cb = pendingQrScan
+      pendingQrScan = null
+      cb?.invoke(result?.contents)
     }
 
     PassiveSleepTracker.syncRegistration(ctx)
@@ -116,6 +128,18 @@ object GothamNativeInitializer : NitroActivityInitializer {
       launcher.launch(
         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
       )
+    }
+  }
+
+  internal fun launchQrScan(options: ScanOptions, callback: (String?) -> Unit) {
+    mainHandler.post {
+      val launcher = scanQrLauncher
+      if (launcher == null || currentActivity() == null || pendingQrScan != null) {
+        callback(null)
+        return@post
+      }
+      pendingQrScan = callback
+      launcher.launch(options)
     }
   }
 }

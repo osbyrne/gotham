@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { QrScanner } from 'app-gothamnative'
 import {
   ScrollView,
   ScrollViewContent,
@@ -16,6 +17,13 @@ import {
   saveServerConfig,
 } from '../api'
 import { ActionButton, Card, Chip, usePalette } from '../components/Ui'
+import { parsePairingQr } from '../pairing'
+
+interface ScanResult {
+  cancelled: boolean
+  content?: string
+  error?: string
+}
 
 export function SettingsScreen({
   onSyncComplete,
@@ -30,6 +38,40 @@ export function SettingsScreen({
   const [inputKey, setInputKey] = useState(0)
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
+
+  async function handleScanQr() {
+    if (busy) return
+    setBusy(true)
+    setStatus('')
+    try {
+      const raw = await QrScanner.scanQrCode()
+      const scan = JSON.parse(raw) as ScanResult
+      if (scan.cancelled) {
+        if (scan.error) setStatus(scan.error)
+        return
+      }
+      const parsed = parsePairingQr(scan.content || '')
+      if (!parsed) {
+        setStatus('Not a valid Gotham pairing QR code.')
+        return
+      }
+      setServerUrl(parsed.serverUrl)
+      setMobileKey(parsed.mobileKey)
+      setInputKey((k) => k + 1)
+      saveServerConfig(parsed)
+      setStatus(`Paired with ${parsed.serverUrl}; checking connection...`)
+      const ping = await pingGotham(parsed)
+      await flushOfflineQueues(parsed)
+      onSyncComplete()
+      setStatus(
+        `Paired with ${parsed.serverUrl} (Vision: ${ping.vision_provider ?? 'pending only'})`,
+      )
+    } catch (err) {
+      setStatus(`Pairing failed: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function handleSave() {
     saveServerConfig({ serverUrl, mobileKey })
@@ -91,15 +133,36 @@ export function SettingsScreen({
 
         <Card palette={palette}>
           <Text fontSize={16} fontWeight="semibold" color={palette.ink}>
-            Connection
+            Pair with QR Code
           </Text>
           <Text fontSize={12} color={palette.dim}>
-            Server URL (use 127.0.0.1:4781 with adb reverse, or 10.0.2.2:4781 in the Android emulator)
+            Open Gotham on your Mac, go to the Health tab, and scan the QR code over the same Wi-Fi network.
+          </Text>
+          <ActionButton
+            label="Scan QR Code to Pair"
+            variant="primary"
+            onPress={handleScanQr}
+            disabled={busy}
+            palette={palette}
+          />
+          {status ? (
+            <Text fontSize={13} color={palette.ink}>
+              {status}
+            </Text>
+          ) : null}
+        </Card>
+
+        <Card palette={palette}>
+          <Text fontSize={16} fontWeight="semibold" color={palette.ink}>
+            Manual Connection
+          </Text>
+          <Text fontSize={12} color={palette.dim}>
+            Server URL (LAN port 4784 from Health tab, or 10.0.2.2:4781 in emulator)
           </Text>
           <TextInput
             key={`url-${inputKey}`}
             defaultValue={serverUrl}
-            placeholder="http://127.0.0.1:4781"
+            placeholder="http://192.168.1.x:4784"
             onTextChanged={(c) => setServerUrl(c.text)}
             layout={{ padding: 12, borderWidth: 1 }}
             style={{
@@ -110,19 +173,19 @@ export function SettingsScreen({
           />
           <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Chip
-              label="adb reverse (127.0.0.1:4781)"
-              selected={serverUrl === 'http://127.0.0.1:4781'}
+              label="Emulator (10.0.2.2:4781)"
+              selected={serverUrl === 'http://10.0.2.2:4781'}
               onPress={() => {
-                setServerUrl('http://127.0.0.1:4781')
+                setServerUrl('http://10.0.2.2:4781')
                 setInputKey((k) => k + 1)
               }}
               palette={palette}
             />
             <Chip
-              label="Emulator (10.0.2.2:4781)"
-              selected={serverUrl === 'http://10.0.2.2:4781'}
+              label="Localhost (127.0.0.1:4781)"
+              selected={serverUrl === 'http://127.0.0.1:4781'}
               onPress={() => {
-                setServerUrl('http://10.0.2.2:4781')
+                setServerUrl('http://127.0.0.1:4781')
                 setInputKey((k) => k + 1)
               }}
               palette={palette}
@@ -155,7 +218,7 @@ export function SettingsScreen({
             />
             <ActionButton
               label="Test Connection"
-              variant="primary"
+              variant="secondary"
               flex={2}
               onPress={handleTest}
               disabled={busy}
@@ -169,11 +232,6 @@ export function SettingsScreen({
             disabled={busy}
             palette={palette}
           />
-          {status ? (
-            <Text fontSize={13} color={palette.ink}>
-              {status}
-            </Text>
-          ) : null}
         </Card>
 
         <Card palette={palette}>
