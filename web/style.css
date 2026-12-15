@@ -1312,6 +1312,20 @@ button.cal-day-head:hover {
   background: var(--hover);
   word-break: break-all;
 }
+.qr-frame {
+  display: inline-block;
+  margin: 10px 0 4px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.qr-frame svg {
+  display: block;
+  width: 196px;
+  height: 196px;
+  stroke: none;
+}
 @media (max-width: 800px) {
   .health-grid {
     grid-template-columns: 1fr;

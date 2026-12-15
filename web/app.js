@@ -907,15 +907,20 @@ function renderHealth() {
         ${sleepRows || '<p class="empty">No sleep sessions synced from Android yet.</p>'}
       </section>
       <section class="panel">
-        <div class="between"><h3>${icon("smartphone", 17)} Android pairing</h3><small>${esc(data.mobile_key_path || "~/.gotham/mobile.key")}</small></div>
-        <p>Use the NitroUI Android app with <code>adb reverse tcp:4781 tcp:4781</code> (or <code>http://10.0.2.2:4781</code> on the Android emulator).</p>
+        <div class="between"><h3>${icon("smartphone", 17)} Android pairing</h3><small>${esc(data.mobile_lan_url || "")}</small></div>
+        <p>On the same Wi-Fi, open Gotham on Android → <strong>Server</strong> → <strong>Scan QR Code</strong>.</p>
+        ${
+          data.mobile_pair_qr_svg
+            ? `<div class="qr-frame" aria-label="Android pairing QR code">${data.mobile_pair_qr_svg}</div>`
+            : ""
+        }
         ${
           data.mobile_key
             ? `<div class="buttons">
                 ${btn("health-toggle-key", showMobileKey ? "Hide mobile key" : "Show mobile key", "chip")}
                 ${btn("health-copy-key", icon("copy", 14) + " Copy key", "chip")}
               </div>
-              ${showMobileKey ? `<p class="key-box"><code>${esc(data.mobile_key)}</code></p>` : ""}`
+              ${showMobileKey ? `<p class="key-box"><code>${esc(data.mobile_key)}</code><br><small>${esc(data.mobile_key_path || "~/.gotham/mobile.key")}</small></p>` : ""}`
             : ""
         }
       </section>

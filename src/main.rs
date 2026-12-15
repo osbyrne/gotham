@@ -109,6 +109,7 @@ async fn main() -> anyhow::Result<()> {
     println!("Gotham is running at http://{host}");
     let browser = gotham::browser::router(workspace.clone(), host.clone())?;
     let mobile = gotham::health::mobile_router(workspace.clone())?;
+    gotham::health::spawn_mobile_lan_server(workspace.clone());
     let app = Arc::new(App { workspace, host });
     let router = Router::new()
         .fallback_service(tower_http::services::ServeDir::new(concat!(

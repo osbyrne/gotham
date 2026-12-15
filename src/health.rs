@@ -1,14 +1,17 @@
 use crate::{Workspace, store};
 use anyhow::{Context, Result, anyhow, ensure};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use qrcode::{QrCode, render::svg};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     fs,
     io::Write,
+    net::{IpAddr, UdpSocket},
     os::unix::fs::{DirBuilderExt, OpenOptionsExt},
     path::Path,
+    sync::atomic::{AtomicU16, Ordering},
 };
 use uuid::Uuid;
 
@@ -27,6 +30,57 @@ use axum::{
 
 const MAX_MEAL_IMAGE_BYTES: usize = 10 * 1024 * 1024;
 const MAX_MOBILE_BODY_BYTES: usize = 16 * 1024 * 1024;
+const DEFAULT_MOBILE_PORT: u16 = 4784;
+static ACTIVE_MOBILE_PORT: AtomicU16 = AtomicU16::new(0);
+
+pub fn detect_lan_ipv4() -> String {
+    if let Ok(host) = std::env::var("GOTHAM_MOBILE_HOST") {
+        let trimmed = host.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
+        }
+    }
+    if let Ok(socket) = UdpSocket::bind("0.0.0.0:0")
+        && socket.connect("8.8.8.8:80").is_ok()
+        && let Ok(addr) = socket.local_addr()
+        && let IpAddr::V4(v4) = addr.ip()
+        && !v4.is_loopback()
+        && !v4.is_unspecified()
+    {
+        return v4.to_string();
+    }
+    "127.0.0.1".into()
+}
+
+fn percent_encode(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for byte in input.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            out.push(byte as char);
+        } else {
+            out.push_str(&format!("%{:02X}", byte));
+        }
+    }
+    out
+}
+
+pub fn build_pair_uri(base_url: &str, token: &str) -> String {
+    format!(
+        "gotham://pair?url={}&key={}",
+        percent_encode(base_url.trim_end_matches('/')),
+        percent_encode(token.trim())
+    )
+}
+
+pub fn render_qr_svg(payload: &str) -> Result<String> {
+    let code = QrCode::new(payload.as_bytes()).context("QR payload too large")?;
+    Ok(code
+        .render::<svg::Color>()
+        .min_dimensions(200, 200)
+        .dark_color(svg::Color("#000000"))
+        .light_color(svg::Color("#ffffff"))
+        .build())
+}
 
 pub fn ensure_schema(db: &Connection) -> Result<()> {
     db.execute_batch(
@@ -712,12 +766,29 @@ impl Workspace {
         let mut summary = build_health_summary(&mut db, current_vision_provider_name())?;
         let key_path = self.data_dir().join("mobile.key");
         let key = mobile_token(self).ok();
+        let active_port = ACTIVE_MOBILE_PORT.load(Ordering::Relaxed);
+        let port = if active_port != 0 {
+            active_port
+        } else {
+            std::env::var("GOTHAM_MOBILE_PORT")
+                .ok()
+                .and_then(|v| v.parse::<u16>().ok())
+                .filter(|&p| p != 0)
+                .unwrap_or(DEFAULT_MOBILE_PORT)
+        };
+        let lan_url = format!("http://{}:{}", detect_lan_ipv4(), port);
         if let Some(obj) = summary.as_object_mut() {
             obj.insert(
                 "mobile_key_path".into(),
                 json!(key_path.display().to_string()),
             );
+            obj.insert("mobile_lan_url".into(), json!(lan_url));
             if let Some(token) = key {
+                let pair_uri = build_pair_uri(&lan_url, &token);
+                if let Ok(qr_svg) = render_qr_svg(&pair_uri) {
+                    obj.insert("mobile_pair_qr_svg".into(), json!(qr_svg));
+                }
+                obj.insert("mobile_pair_uri".into(), json!(pair_uri));
                 obj.insert("mobile_key".into(), json!(token));
             }
         }
@@ -1045,6 +1116,52 @@ pub fn mobile_router(workspace: Workspace) -> Result<Router> {
     Ok(routes)
 }
 
+#[cfg(feature = "server")]
+pub fn spawn_mobile_lan_server(workspace: Workspace) {
+    let explicit_port = std::env::var("GOTHAM_MOBILE_PORT")
+        .ok()
+        .and_then(|v| v.parse::<u16>().ok());
+    if explicit_port == Some(0) {
+        return;
+    }
+    let requested = explicit_port.unwrap_or(DEFAULT_MOBILE_PORT);
+    tokio::spawn(async move {
+        let listener = match tokio::net::TcpListener::bind(("0.0.0.0", requested)).await {
+            Ok(l) => l,
+            Err(err) => {
+                if explicit_port.is_some() {
+                    eprintln!("Gotham mobile LAN listener failed on port {requested}: {err}");
+                    return;
+                }
+                match tokio::net::TcpListener::bind(("0.0.0.0", 0)).await {
+                    Ok(l) => l,
+                    Err(fallback_err) => {
+                        eprintln!("Gotham mobile LAN listener unavailable: {fallback_err}");
+                        return;
+                    }
+                }
+            }
+        };
+        let bound_port = listener.local_addr().map(|a| a.port()).unwrap_or(requested);
+        ACTIVE_MOBILE_PORT.store(bound_port, Ordering::Relaxed);
+        println!(
+            "Gotham mobile endpoint listening at http://{}:{}",
+            detect_lan_ipv4(),
+            bound_port
+        );
+        match mobile_router(workspace) {
+            Ok(app) => {
+                if let Err(err) = axum::serve(listener, app).await {
+                    eprintln!("Gotham mobile LAN server stopped: {err}");
+                }
+            }
+            Err(err) => {
+                eprintln!("Gotham mobile LAN router error: {err}");
+            }
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1251,6 +1368,19 @@ mod tests {
         assert!(payload["sleep_sessions"].is_array());
         assert!(payload["meals"].is_array());
         assert!(build_mobile_calendar(&mut db, end, start).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn pair_uri_and_qr_svg_render_cleanly() -> Result<()> {
+        let uri = build_pair_uri("http://192.168.1.42:4784/", "abc-123");
+        assert_eq!(
+            uri,
+            "gotham://pair?url=http%3A%2F%2F192.168.1.42%3A4784&key=abc-123"
+        );
+        let svg_out = render_qr_svg(&uri)?;
+        assert!(svg_out.contains("<svg"));
+        assert!(svg_out.contains("<path"));
         Ok(())
     }
 }

@@ -955,6 +955,7 @@ pub fn desktop(workspace: Workspace) {
                 .enable_all()
                 .build()?;
             runtime.block_on(async {
+                crate::health::spawn_mobile_lan_server(workspace.clone());
                 let listener = tokio::net::TcpListener::bind("127.0.0.1:4782").await?;
                 let app = router(workspace.clone(), listener.local_addr()?.to_string())?
                     .merge(crate::health::mobile_router(workspace)?);

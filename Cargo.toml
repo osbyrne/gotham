@@ -17,6 +17,7 @@ required-features = ["server"]
 anyhow = "1"
 axum = { version = "0.8", optional = true }
 base64 = "0.22"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"], optional = true }
 ring = { version = "0.17", optional = true }
 rusqlite = { version = "0.44", features = ["bundled", "serde_json"] }
