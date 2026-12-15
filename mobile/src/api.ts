@@ -85,6 +85,41 @@ export interface PingResult {
   vision_provider: string | null
 }
 
+export interface CalendarEntryRecord {
+  id: number
+  start_ts: number
+  end_ts: number
+  category: string
+  title: string
+  project: string | null
+  notes: string
+  source: string
+  external_id: string | null
+}
+
+export interface BrowserSampleRecord {
+  minute: number
+  host: string
+}
+
+export interface ActiveFocusRecord {
+  id: number
+  title: string
+  project: string
+  started: number
+}
+
+export interface MobileCalendarPayload {
+  entries: CalendarEntryRecord[]
+  browser_samples: BrowserSampleRecord[]
+  active_focus: ActiveFocusRecord | null
+  history_entries: CalendarEntryRecord[]
+  history_browser_minutes: number[]
+  sleep_schedule: SleepScheduleEstimate
+  sleep_sessions: SleepSessionRecord[]
+  meals: MealRecord[]
+}
+
 const DEFAULT_PREFS: SleepPreferences = {
   listenBreathing: false,
   autoStopOnUnlock: true,
@@ -204,6 +239,15 @@ export async function pingGotham(cfg = loadServerConfig()): Promise<PingResult> 
 
 export async function fetchHealthSummary(cfg = loadServerConfig()): Promise<HealthSummary> {
   return mobileFetch<HealthSummary>(cfg, '/mobile/summary')
+}
+
+export async function fetchMobileCalendar(
+  startSec: number,
+  endSec: number,
+  cfg = loadServerConfig(),
+): Promise<MobileCalendarPayload> {
+  const qs = `start=${Math.floor(startSec)}&end=${Math.floor(endSec)}`
+  return mobileFetch<MobileCalendarPayload>(cfg, `/mobile/calendar?${qs}`)
 }
 
 export async function uploadSleepSession(
