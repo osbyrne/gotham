@@ -65,7 +65,21 @@ Run `bun test web` for the daily time calculations in addition to the checks abo
 
 The Android app lives in `mobile/` and is built with NitroUI (`0.6.1`) and local Kotlin Nitro modules under `mobile/Modules/GothamNative/`.
 
-- **Build and run**: Set `ANDROID_HOME` (for example `/opt/homebrew/share/android-commandlinetools`), install dependencies in `mobile/` with `bun install`, then run `bun run android` (or `ANDROID_HOME=/opt/homebrew/share/android-commandlinetools ./gradlew assembleDebug` inside `mobile/android/`).
+Use JDK 17, Python 3, Bun and the Android SDK command-line tools. Set `ANDROID_HOME` to your SDK directory. On Apple Silicon with Homebrew, run the following from the repository root.
+
+```sh
+cd mobile
+export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmake/3.22.1/bin:$PATH"
+bun run android:setup
+bun install --frozen-lockfile
+bun run android
+```
+
+The setup command installs the packages in `android/sdk-packages.txt`, including CMake with Ninja. Use a connected device or an existing emulator. For a build without a device, run `bun run android --build-only`.
+
+After the build finishes, run `bun run android:clean` from `mobile/` to remove local Gradle and NitroUI build output, including APKs. The next build recompiles native code. Shared SDK packages and Gradle caches stay installed.
+
 - **Pair with Gotham**: Gotham keeps its web UI on `127.0.0.1` and opens a mobile-only endpoint on LAN port `4784` (configurable via `GOTHAM_MOBILE_PORT` and `GOTHAM_MOBILE_HOST`, or `GOTHAM_MOBILE_PORT=0` to disable), authenticated with `~/.gotham/mobile.key` (or `$GOTHAM_DATA/mobile.key`). Open **Health** in Gotham web or desktop and tap **Scan QR Code to Pair** in the Android app's **Server** tab over the same Wi-Fi network. On the Android emulator you can also point manually to `http://10.0.2.2:4781`.
 - **Sleep and opt-in breathing listening**: Passive sleep schedule estimation uses overnight screen-off transitions without opening the microphone. Breathing pattern listening is off by default; it only starts a `microphone` foreground service with a persistent notification and one-tap **Stop listening** control when you start a breathing session or arm a bedtime window, processes audio strictly in memory on-device, and can auto-stop when the phone unlocks.
 - **Meal photos and nutrition estimation**: Captured or picked meal photos are scaled on-device, queued offline if the server is unreachable, and uploaded to `/mobile/meals` with the confirmed eating time and optional note. Configure vision analysis on the server with `GEMINI_API_KEY`, `OPENAI_API_KEY` (and optional `GOTHAM_VISION_URL`), or `OLLAMA_HOST` / `GOTHAM_OLLAMA_URL` (override with `GOTHAM_VISION_PROVIDER` and `GOTHAM_VISION_MODEL`, or set `GOTHAM_VISION_PROVIDER=none` to keep meals `pending`).
