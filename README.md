@@ -63,7 +63,7 @@ Run `bun test web` for the daily time calculations in addition to the checks abo
 
 ## Journal PWA
 
-Run `bun run pwa` from the repository root and open <http://127.0.0.1:4178/>. This standalone browser app needs only Bun. It uses no Android SDK or build step. Open it online once to cache the interface, then test offline by stopping the server and reloading the same address.
+Run `bun run pwa` from the repository root and open <http://127.0.0.1:4178/>. Run `bun install --frozen-lockfile` once first. The command builds the journal with Vite, Effect UI and StyleX, then serves it using Bun. Run `bun run pwa:build` after source changes and refresh the page. No Android SDK is required. Open it online once to cache the interface, then test offline by stopping the server and reloading the same address.
 
 For Android over USB, enable USB debugging, connect the phone and run `bun run pwa:usb` while the server is running. This uses only Android platform-tools. Approve the phone’s debugging prompt if needed, then open `http://127.0.0.1:4178/` on the phone. Use **Install** or the browser’s install menu. After the first online load the journal works disconnected. Reconnect for sync. Remove the forwarding rule with `adb reverse --remove tcp:4178`.
 

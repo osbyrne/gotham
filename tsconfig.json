@@ -10,6 +10,8 @@
   },
   "include": [
     "web/**/*.ts",
+    "pwa/**/*.ts",
+    "vite.pwa.ts",
     "extension/**/*.ts",
     "vite.config.ts",
     "wxt.config.ts"

@@ -37,7 +37,7 @@ const server = Bun.serve({
     }
     const file = path === "/" ? "index.html" : path.slice(1);
     if (!files.has(file)) return new Response(null, { status: 404 });
-    return new Response(Bun.file(import.meta.dir + "/../pwa/" + file), {
+    return new Response(Bun.file(import.meta.dir + "/../.output/journal/" + file), {
       headers: {
         "Cache-Control": "no-cache",
         "Content-Security-Policy":

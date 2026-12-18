@@ -21,10 +21,7 @@
     </header>
     <main>
       <h1>Journal</h1>
-      <nav aria-label="Entry type">
-        <button aria-pressed="true">Meal</button><button>Activity</button
-        ><button>Sleep</button>
-      </nav>
+      <journal-tabs id="tabs"></journal-tabs>
       <form id="entry">
         <section id="photo">
           <img id="preview" alt="Meal preview" hidden />
@@ -72,7 +69,7 @@
       </form>
       <p role="status" id="message"></p>
       <h2>History</h2>
-      <section id="history"></section>
+      <journal-history id="history"></journal-history>
       <button id="older" hidden>Show older entries</button>
       <details>
         <summary>Backup and restore</summary>

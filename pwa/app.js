@@ -1,7 +1,8 @@
+import "./journal.ts";
 const $ = (id) => document.getElementById(id);
 const say = (text) => ($("message").textContent = text);
 const dialog = $("connection");
-const tabs = document.querySelectorAll("nav button");
+const tabs = $("tabs");
 let kind = "Meal";
 const localTime = (date = new Date()) =>
   new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -61,24 +62,24 @@ function update() {
     (meal || $("end").value ? "Save " : "Start ") + kind.toLowerCase();
 }
 const drafts = {};
-for (const tab of tabs)
-  tab.onclick = () => {
-    drafts[kind] = {
-      note: $("note").value,
-      start: automaticTime ? null : $("start").value,
-      end: $("end").value,
-    };
-    kind = tab.textContent;
-    const draft = drafts[kind];
-    $("note").value = draft?.note || "";
-    automaticTime = !draft?.start;
-    $("start").value = draft?.start || localTime();
-    $("end").value = draft?.end || "";
-    for (const button of tabs)
-      button.setAttribute("aria-pressed", String(button === tab));
-    say("");
-    update();
+tabs.onclick = (event) => {
+  const tab = event.target.closest("button");
+  if (!tab) return;
+  drafts[kind] = {
+    note: $("note").value,
+    start: automaticTime ? null : $("start").value,
+    end: $("end").value,
   };
+  kind = tab.textContent;
+  const draft = drafts[kind];
+  $("note").value = draft?.note || "";
+  automaticTime = !draft?.start;
+  $("start").value = draft?.start || localTime();
+  $("end").value = draft?.end || "";
+  tabs.current = kind;
+  say("");
+  update();
+};
 $("end").oninput = update;
 $("take").onclick = () => $("camera").click();
 $("pick").onclick = () => $("library").click();
@@ -149,26 +150,6 @@ $("entry").onsubmit = async (event) => {
     $("save").disabled = false;
   }
 };
-function element(tag, text) {
-  const node = document.createElement(tag);
-  node.textContent = text;
-  return node;
-}
-function action(label, run) {
-  const button = element("button", label);
-  button.onclick = async () => {
-    button.disabled = true;
-    try {
-      await run();
-      await render();
-    } catch {
-      say("Could not update this entry.");
-    } finally {
-      button.disabled = false;
-    }
-  };
-  return button;
-}
 const stamp = (time) =>
   new Date(time).toLocaleString(undefined, {
     dateStyle: "medium",
@@ -199,64 +180,62 @@ async function render(older = false) {
   lastKey = last && [last.start, last.id];
   $("older").hidden = !page.more;
   const list = $("history");
-  if (!older) list.replaceChildren();
-  if (!older && !entries.length) list.append(element("p", "No entries yet."));
-  for (const item of entries) {
-    const row = document.createElement("article");
-    if (item.photo) {
-      const image = new Image();
-      image.src = item.photo;
-      image.alt = item.note;
-      image.loading = "lazy";
-      const open = element("button", "");
-      open.className = "thumbnail";
-      open.append(image);
-      open.onclick = () => {
-        const full = $("viewer").querySelector("img");
-        full.src = image.src;
-        full.alt = image.alt;
-        $("viewer").showModal();
-      };
-      row.append(open);
-    }
-    const detail = document.createElement("div");
-    detail.append(
-      element("strong", item.note || item.kind),
-      element("br", ""),
-      element(
-        "small",
-        item.kind +
-          " · " +
-          stamp(item.start) +
-          (item.end ? " – " + stamp(item.end) : "") +
-          (item.synced ? " · Sent" : ""),
-      ),
-    );
-    row.append(detail);
-    if (item.kind !== "Meal" && !item.end)
-      row.append(
-        action("Stop", async () => {
-          item.end = Date.now();
-          if (item.kind === "Sleep" && item.end - item.start > 48 * 3600000)
-            return say(
-              "This timer exceeds 48 hours. Log the correct times manually.",
-            );
-          await store("put", item);
-        }),
-      );
-    row.append(
-      action("Delete", async () => {
-        if (
-          confirm(
-            "Delete this entry from this device? Any copy sent to Gotham will remain.",
-          )
-        )
-          await store("delete", item.id);
-      }),
-    );
-    list.append(row);
-  }
+  const rows = entries.map((item) => ({
+    id: item.id,
+    title: item.note || item.kind,
+    photo: item.photo || "",
+    running: item.kind !== "Meal" && !item.end,
+    subtitle:
+      item.kind +
+      " · " +
+      stamp(item.start) +
+      (item.end ? " – " + stamp(item.end) : "") +
+      (item.synced ? " · Sent" : ""),
+  }));
+  list.rows = older ? [...list.rows, ...rows] : rows;
 }
+$("history").onclick = async (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  const action = button.dataset.action;
+  if (action === "View") {
+    const image = button.querySelector("img");
+    const full = $("viewer").querySelector("img");
+    full.src = image.src;
+    full.alt = image.alt;
+    $("viewer").showModal();
+    return;
+  }
+  const id = button.closest("article").dataset.id;
+  button.disabled = true;
+  let stopped = false;
+  try {
+    if (action === "Stop") {
+      const item = await store("get", id);
+      const end = Date.now();
+      if (item.kind === "Sleep" && end - item.start > 48 * 3600000)
+        return say(
+          "This timer exceeds 48 hours. Log the correct times manually.",
+        );
+      if (!item.end) await store("put", { ...item, end });
+      await render();
+      stopped = true;
+      return;
+    } else if (
+      action === "Delete" &&
+      confirm(
+        "Delete this entry from this device? Any copy sent to Gotham will remain.",
+      )
+    )
+      await store("delete", id);
+    else return;
+    await render();
+  } catch {
+    say("Could not update this entry.");
+  } finally {
+    if (!stopped) button.disabled = false;
+  }
+};
 $("connect").onclick = () => dialog.showModal();
 $("cancel").onclick = () => dialog.close();
 dialog.onclose = () => {
@@ -334,10 +313,13 @@ $("sync").onsubmit = async (event) => {
     await render();
   }
 };
-render().catch(() => {
-  say("Device storage is unavailable.");
-  $("save").disabled = true;
-});
+customElements
+  .whenDefined("journal-history")
+  .then(() => render())
+  .catch(() => {
+    say("Device storage is unavailable.");
+    $("save").disabled = true;
+  });
 $("older").onclick = async () => {
   $("older").disabled = true;
   try {

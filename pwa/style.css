@@ -17,9 +17,7 @@ body {
   padding: 24px 20px 60px;
 }
 header,
-nav,
 .row,
-article,
 button {
   display: flex;
   align-items: center;
@@ -41,7 +39,6 @@ h2 {
   font-size: 22px;
   letter-spacing: -0.6px;
 }
-nav,
 #photo {
   background: var(--soft);
   border-radius: 14px;
@@ -68,15 +65,9 @@ button {
 button:disabled {
   opacity: 0.5;
 }
-nav button,
 .row button {
   flex: 1;
 }
-nav button {
-  background: transparent;
-  border: none;
-}
-[aria-pressed="true"],
 .primary {
   background: CanvasText;
   color: Canvas;
@@ -113,27 +104,6 @@ textarea {
 .primary {
   min-height: 50px;
 }
-article {
-  border-top: 1px solid var(--line);
-  padding: 16px 0;
-  flex-wrap: wrap;
-}
-article div {
-  flex: 1;
-  min-width: 120px;
-  overflow-wrap: anywhere;
-  line-height: 1.45;
-}
-article img {
-  width: 68px;
-  height: 68px;
-  object-fit: cover;
-  border-radius: 10px;
-}
-article button {
-  font-size: 14px;
-  padding: 8px;
-}
 small,
 p,
 #history {
@@ -165,10 +135,6 @@ header button + button {
 }
 #install[hidden] + button {
   margin-left: auto;
-}
-.thumbnail {
-  padding: 0;
-  border: none;
 }
 #viewer img {
   display: block;
