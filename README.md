@@ -61,6 +61,16 @@ The desktop recorder uses a separate owner-only SQLite file at `~/.gotham/activi
 
 Run `bun test web` for the daily time calculations in addition to the checks above.
 
+## Journal PWA
+
+Run `bun run pwa` from the repository root and open <http://127.0.0.1:4178/>. This standalone browser app needs only Bun. It uses no Android SDK or build step. Open it online once to cache the interface, then test offline by stopping the server and reloading the same address.
+
+- **Meal** saves a camera or library photo, description and editable local time. Photos are resized to at most 1600 pixels on the longest side and stored as JPEG.
+- **Activity and sleep** accept start and end times. Leave the end blank and tap **Stop** later, even after reopening the app. These are manual intervals. The browser does no background sensing or microphone recording.
+- **Sync** sends unsent meals and completed sleep sessions to the local Gotham mobile API on port 4784 (override with `GOTHAM_MOBILE_PORT`). Start Gotham first and enter the key from `~/.gotham/mobile.key` or the configured data directory. The key is used for this sync only. Gotham may analyze photos using its configured vision provider. Activities stay local. Deletion affects only the local copy.
+
+Entries live in IndexedDB for this browser and origin. Clearing site data removes them. Sync is upload-only. For phone installation, serve this dedicated origin through a trusted private HTTPS reverse proxy to the loopback server and open it in the phone browser. Install from the browser menu or use Add to Home Screen. Avoid public exposure. The loopback URL on a phone points to the phone itself.
+
 ## Android app (NitroUI)
 
 The Android app lives in `mobile/` and is built with NitroUI (`0.6.1`) and local Kotlin Nitro modules under `mobile/Modules/GothamNative/`.
