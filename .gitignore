@@ -1,3 +1,4 @@
+/.direnv/
 /target/
 /.gotham/
 .DS_Store
