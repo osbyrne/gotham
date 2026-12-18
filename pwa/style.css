@@ -160,3 +160,32 @@ dialog p {
 [hidden] {
   display: none;
 }
+header button + button {
+  margin-left: 0;
+}
+#install[hidden] + button {
+  margin-left: auto;
+}
+.thumbnail {
+  padding: 0;
+  border: none;
+}
+#viewer img {
+  display: block;
+  max-width: 100%;
+  max-height: 70dvh;
+  margin-bottom: 16px;
+}
+#viewer button,
+#older {
+  width: 100%;
+}
+details {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+summary {
+  cursor: pointer;
+  font-weight: bold;
+}

@@ -8,6 +8,7 @@
     "extension:zip": "wxt zip",
     "iterate": "node scripts/iterate.mjs",
     "pwa": "bun scripts/pwa.ts",
+    "pwa:usb": "bun scripts/pwa-usb.ts",
     "dev": "tauri dev",
     "ui": "vite",
     "build": "vite build",

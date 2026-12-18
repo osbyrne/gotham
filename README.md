@@ -65,6 +65,10 @@ Run `bun test web` for the daily time calculations in addition to the checks abo
 
 Run `bun run pwa` from the repository root and open <http://127.0.0.1:4178/>. This standalone browser app needs only Bun. It uses no Android SDK or build step. Open it online once to cache the interface, then test offline by stopping the server and reloading the same address.
 
+For Android over USB, enable USB debugging, connect the phone and run `bun run pwa:usb` while the server is running. This uses only Android platform-tools. Approve the phone’s debugging prompt if needed, then open `http://127.0.0.1:4178/` on the phone. Use **Install** or the browser’s install menu. After the first online load the journal works disconnected. Reconnect for sync. Remove the forwarding rule with `adb reverse --remove tcp:4178`.
+
+Use **Backup and restore** to transfer entries between browsers or origins. The JSON file contains unencrypted photos and notes. Restore skips IDs already present. Open a history thumbnail for a full photo.
+
 - **Meal** saves a camera or library photo, description and editable local time. Photos are resized to at most 1600 pixels on the longest side and stored as JPEG.
 - **Activity and sleep** accept start and end times. Leave the end blank and tap **Stop** later, even after reopening the app. These are manual intervals. The browser does no background sensing or microphone recording.
 - **Sync** sends unsent meals and completed sleep sessions to the local Gotham mobile API on port 4784 (override with `GOTHAM_MOBILE_PORT`). Start Gotham first and enter the key from `~/.gotham/mobile.key` or the configured data directory. The key is used for this sync only. Gotham may analyze photos using its configured vision provider. Activities stay local. Deletion affects only the local copy.

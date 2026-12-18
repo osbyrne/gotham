@@ -16,7 +16,8 @@
   <body>
     <header>
       <img src="/192.png" width="30" height="30" alt="" />Gotham
-      <button id="connect">Sync</button>
+      <button id="install" hidden>Install</button
+      ><button id="connect">Sync</button>
     </header>
     <main>
       <h1>Journal</h1>
@@ -72,8 +73,27 @@
       <p role="status" id="message"></p>
       <h2>History</h2>
       <section id="history"></section>
+      <button id="older" hidden>Show older entries</button>
+      <details>
+        <summary>Backup and restore</summary>
+        <p>
+          Backups include photos and notes in plain text. Keep the file private.
+          Restoring adds missing entries and preserves existing ones.
+        </p>
+        <div class="row">
+          <button id="backup">Save backup</button
+          ><button id="restore">Restore file</button>
+        </div>
+        <input
+          hidden
+          id="archive"
+          type="file"
+          accept=".json,application/json"
+        />
+      </details>
+      <dialog id="viewer"><img alt="" /><button>Close</button></dialog>
     </main>
-    <dialog>
+    <dialog id="connection">
       <form id="sync">
         <h2>Send to Gotham</h2>
         <p>

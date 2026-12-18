@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const say = (text) => ($("message").textContent = text);
-const dialog = document.querySelector("dialog");
+const dialog = $("connection");
 const tabs = document.querySelectorAll("nav button");
 let kind = "Meal";
 const localTime = (date = new Date()) =>
@@ -20,9 +20,14 @@ if ("serviceWorker" in navigator)
     .register("/sw.js")
     .catch(() => say("Offline loading is unavailable."));
 const db = new Promise((resolve, reject) => {
-  const request = indexedDB.open("gotham-journal", 1);
-  request.onupgradeneeded = () =>
-    request.result.createObjectStore("entries", { keyPath: "id" });
+  const request = indexedDB.open("gotham-journal", 2);
+  request.onupgradeneeded = (event) => {
+    const entries =
+      event.oldVersion === 0
+        ? request.result.createObjectStore("entries", { keyPath: "id" })
+        : request.transaction.objectStore("entries");
+    entries.createIndex("timeline", ["start", "id"]);
+  };
   request.onsuccess = () => resolve(request.result);
   request.onerror = () => reject(request.error);
 });
@@ -31,10 +36,11 @@ async function store(method, value) {
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(
       "entries",
-      method === "getAll" ? "readonly" : "readwrite",
+      method.startsWith("get") ? "readonly" : "readwrite",
     );
     const table = transaction.objectStore("entries");
-    const request = method === "getAll" ? table.getAll() : table[method](value);
+    const request =
+      value === undefined ? table[method]() : table[method](value);
     transaction.oncomplete = () => resolve(request.result);
     transaction.onabort = () => reject(transaction.error);
   });
@@ -168,19 +174,50 @@ const stamp = (time) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
-async function render() {
+let lastKey;
+async function render(older = false) {
+  const database = await db;
+  const page = await new Promise((resolve, reject) => {
+    const entries = [];
+    const range = older ? IDBKeyRange.upperBound(lastKey, true) : null;
+    const request = database
+      .transaction("entries")
+      .objectStore("entries")
+      .index("timeline")
+      .openCursor(range, "prev");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor || entries.length === 20)
+        return resolve({ entries, more: !!cursor });
+      entries.push(cursor.value);
+      cursor.continue();
+    };
+  });
+  const { entries } = page;
+  const last = entries.at(-1);
+  lastKey = last && [last.start, last.id];
+  $("older").hidden = !page.more;
   const list = $("history");
-  const entries = await store("getAll");
-  list.replaceChildren();
-  if (!entries.length) list.append(element("p", "No entries yet."));
-  for (const item of entries.sort((a, b) => b.start - a.start)) {
+  if (!older) list.replaceChildren();
+  if (!older && !entries.length) list.append(element("p", "No entries yet."));
+  for (const item of entries) {
     const row = document.createElement("article");
     if (item.photo) {
       const image = new Image();
       image.src = item.photo;
       image.alt = item.note;
       image.loading = "lazy";
-      row.append(image);
+      const open = element("button", "");
+      open.className = "thumbnail";
+      open.append(image);
+      open.onclick = () => {
+        const full = $("viewer").querySelector("img");
+        full.src = image.src;
+        full.alt = image.alt;
+        $("viewer").showModal();
+      };
+      row.append(open);
     }
     const detail = document.createElement("div");
     detail.append(
@@ -247,7 +284,9 @@ $("sync").onsubmit = async (event) => {
   $("history").inert = true;
   let count = 0;
   try {
-    for (const item of await store("getAll")) {
+    for (const id of await store("getAllKeys")) {
+      const item = await store("get", id);
+      if (!item) continue;
       if (
         item.synced ||
         item.kind === "Activity" ||
@@ -299,3 +338,93 @@ render().catch(() => {
   say("Device storage is unavailable.");
   $("save").disabled = true;
 });
+$("older").onclick = async () => {
+  $("older").disabled = true;
+  try {
+    await render(true);
+  } finally {
+    $("older").disabled = false;
+  }
+};
+$("viewer").querySelector("button").onclick = () => $("viewer").close();
+$("viewer").onclose = () =>
+  $("viewer").querySelector("img").removeAttribute("src");
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  $("install").hidden = false;
+  $("install").onclick = async () => {
+    $("install").hidden = true;
+    await event.prompt();
+  };
+});
+$("backup").onclick = async () => {
+  try {
+    const entries = await store("getAll");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify({ format: "gotham-1", entries })], {
+        type: "application/json",
+      }),
+    );
+    link.download = "gotham-" + localTime().slice(0, 10) + ".json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  } catch {
+    say("Could not create the backup.");
+  }
+};
+$("restore").onclick = () => $("archive").click();
+function validEntry(item) {
+  const time = (value) =>
+    Number.isSafeInteger(value) && Math.abs(value) < 8640000000000000;
+  return (
+    item &&
+    typeof item.id === "string" &&
+    /^[a-f0-9-]{36}$/i.test(item.id) &&
+    ["Meal", "Sleep", "Activity"].includes(item.kind) &&
+    typeof item.note === "string" &&
+    item.note.length <= 500 &&
+    time(item.start) &&
+    (item.end === null || (time(item.end) && item.end >= item.start)) &&
+    (item.kind === "Meal"
+      ? typeof item.photo === "string" &&
+        /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(item.photo)
+      : item.photo === null)
+  );
+}
+$("archive").onchange = async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = "";
+  try {
+    const backup = JSON.parse(await file.text());
+    if (
+      backup.format !== "gotham-1" ||
+      !Array.isArray(backup.entries) ||
+      !backup.entries.every(validEntry)
+    )
+      throw Error();
+    const database = await db;
+    let added = 0;
+    await new Promise((resolve, reject) => {
+      const tx = database.transaction("entries", "readwrite");
+      const table = tx.objectStore("entries");
+      tx.oncomplete = resolve;
+      tx.onabort = reject;
+      const keys = table.getAllKeys();
+      keys.onsuccess = () => {
+        const seen = new Set(keys.result);
+        for (const entry of backup.entries) {
+          if (seen.has(entry.id)) continue;
+          seen.add(entry.id);
+          table.add(entry);
+          added++;
+        }
+      };
+    });
+    await render();
+    say("Entries restored: " + added + ".");
+  } catch {
+    say("Restore failed. Check the backup file and available storage.");
+  }
+};
