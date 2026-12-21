@@ -1,26 +1,59 @@
 {
-  description = "Rust development environment";
+  description = "Gotham development environment";
 
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
     rust-overlay.url = "github:oxalica/rust-overlay";
     rust-overlay.inputs.nixpkgs.follows = "nixpkgs";
+    git-hooks.url = "github:cachix/git-hooks.nix";
+    git-hooks.inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  outputs = { nixpkgs, rust-overlay, ... }:
+  outputs = { self, nixpkgs, rust-overlay, git-hooks, ... }:
     let
       systems = [ "aarch64-darwin" "x86_64-darwin" "aarch64-linux" "x86_64-linux" ];
-    in {
-      devShells = nixpkgs.lib.genAttrs systems (system:
+      forAllSystems = f:
+        nixpkgs.lib.genAttrs systems (system:
+          let
+            pkgs = import nixpkgs {
+              inherit system;
+              overlays = [ rust-overlay.overlays.default ];
+            };
+          in
+          f { inherit system pkgs; });
+    in
+    {
+      checks = forAllSystems ({ system, pkgs }: {
+        landing-git-hooks = import ./landing/git-hooks.nix {
+          inherit pkgs git-hooks system;
+          src = self;
+          includeNodeModulesHooks = false;
+        };
+      });
+
+      devShells = forAllSystems ({ system, pkgs }:
         let
-          pkgs = import nixpkgs { inherit system; overlays = [ rust-overlay.overlays.default ]; };
           rust = pkgs.rust-bin.stable."1.99.1".minimal.override {
             extensions = [ "clippy" "rustfmt" "rust-src" ];
           };
-        in {
+          landingHooks = import ./landing/git-hooks.nix {
+            inherit pkgs git-hooks system;
+            src = self;
+            includeNodeModulesHooks = true;
+          };
+        in
+        {
           default = pkgs.mkShellNoCC {
-            packages = [ rust ];
+            packages = [
+              rust
+              pkgs.bun
+              pkgs.oxlint
+              pkgs.oxfmt
+            ] ++ landingHooks.enabledPackages;
             RUST_SRC_PATH = "${rust}/lib/rustlib/src/rust/library";
+            shellHook = ''
+              ${landingHooks.shellHook}
+            '';
           };
         });
     };

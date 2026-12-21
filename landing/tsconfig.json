@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "include": [
+    "./**/*.ts",
+    "../vite.landing.ts",
+    "../alchemy.run.ts",
+    "../scripts/landing.ts",
+    "../scripts/screenshots.ts"
+  ]
+}

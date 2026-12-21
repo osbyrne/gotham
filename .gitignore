@@ -1,4 +1,6 @@
 /.direnv/
+/.alchemy/
+/.pre-commit-config.yaml
 /target/
 /.gotham/
 .DS_Store

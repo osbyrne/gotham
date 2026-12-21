@@ -11,7 +11,12 @@
   "include": [
     "web/**/*.ts",
     "pwa/**/*.ts",
+    "landing/**/*.ts",
     "vite.pwa.ts",
+    "vite.landing.ts",
+    "alchemy.run.ts",
+    "scripts/landing.ts",
+    "scripts/screenshots.ts",
     "extension/**/*.ts",
     "vite.config.ts",
     "wxt.config.ts"
