@@ -22,12 +22,12 @@ jobs:
       url: https://gotham.osbyrne.workers.dev
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.4.5"
+          bun-version: latest
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
