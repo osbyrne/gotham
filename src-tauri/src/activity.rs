@@ -64,7 +64,6 @@ pub struct Recorder {
     away: bool,
     screen_off: bool,
     failed: bool,
-    prune_at: i64,
 }
 
 fn now() -> i64 {
@@ -89,7 +88,6 @@ impl Recorder {
             away: false,
             screen_off: false,
             failed: false,
-            prune_at: 0,
         })
     }
 
@@ -131,11 +129,6 @@ impl Recorder {
 
     fn tick(&mut self, event: i32) -> Result<()> {
         let at = now();
-        if at >= self.prune_at {
-            self.db
-                .execute("DELETE FROM events WHERE end < ?", [at - 30 * 86400])?;
-            self.prune_at = at + 3600;
-        }
         match event {
             1 => self.sleeping = true,
             2 => self.sleeping = false,
@@ -181,14 +174,15 @@ impl Recorder {
                 self.db
                     .execute("UPDATE settings SET titles=?", [action == "titles-on"])?;
             }
-            "clear" => {
-                self.db.execute("DELETE FROM events", [])?;
-            }
             _ => return Err(rusqlite::Error::InvalidQuery),
         }
+        self.reset_continuity();
+        Ok(())
+    }
+
+    fn reset_continuity(&mut self) {
         self.last = None;
         self.failed = false;
-        Ok(())
     }
 
     fn report(&self, day: i64, until: i64) -> Result<Value> {
@@ -222,6 +216,7 @@ pub fn accessibility_settings() -> Result<(), &'static str> {
 #[tauri::command(async)]
 pub fn activity(
     state: State<'_, Shared>,
+    workspace: State<'_, gotham::Workspace>,
     action: String,
     day: i64,
     until: i64,
@@ -243,11 +238,12 @@ pub fn activity(
         );
     }
     let mut recorder = state.lock().map_err(|_| error)?;
-    if !matches!(action.as_str(), "read" | "login-on" | "login-off") {
+    if action == "clear" {
+        workspace.clear_activity_history().map_err(|_| error)?;
+        recorder.reset_continuity();
+    } else if !matches!(action.as_str(), "read" | "login-on" | "login-off") {
         recorder.change(&action).map_err(|_| error)?;
-        if action != "clear" {
-            notify(0);
-        }
+        notify(0);
     }
     let mut data = recorder.report(day, until).map_err(|_| error)?;
     data["login"] = json!(login == 1);
@@ -376,7 +372,7 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn pause_and_clear_break_continuity() -> Result<()> {
+    fn pause_breaks_continuity() -> Result<()> {
         let mut r = Recorder::open(Path::new(":memory:"))?;
         assert_eq!(r.settings()?, (false, false));
         r.change("start")?;
@@ -389,22 +385,20 @@ mod tests {
         r.change("start")?;
         r.record(at + 5, sample("active"))?;
         assert_eq!(r.report(at, at + 20)?["events"][1]["end"], at);
-        r.change("clear")?;
-        assert_eq!(r.report(at, at + 20)?["events"], json!([]));
-        assert!(r.last.is_none());
         Ok(())
     }
     #[test]
-    fn prunes_expired_rows_and_suppresses_samples_during_sleep() -> Result<()> {
+    fn retains_old_rows_and_suppresses_samples_during_sleep() -> Result<()> {
         let mut r = Recorder::open(Path::new(":memory:"))?;
         r.change("start")?;
         r.record(1, sample("active"))?;
         r.tick(1)?;
         r.tick(0)?;
-        assert_eq!(
-            r.report(0, now() + 1)?["events"].as_array().unwrap().len(),
-            1
-        );
+        let report = r.report(0, now() + 1)?;
+        let events = report["events"].as_array().unwrap();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0]["kind"], "sleep");
+        assert_eq!(events[1]["start"], 1);
         assert_eq!(r.last.unwrap().2.kind, "sleep");
         Ok(())
     }

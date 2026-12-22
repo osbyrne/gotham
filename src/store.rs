@@ -41,6 +41,51 @@ pub fn open(path: &Path) -> Result<Connection> {
         )?;
         tx.commit()?;
     }
+    if version < 3 {
+        let tx = db.transaction()?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS event (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                source TEXT NOT NULL CHECK(length(trim(source)) BETWEEN 1 AND 64),
+                kind TEXT NOT NULL CHECK(length(trim(kind)) BETWEEN 1 AND 64),
+                external_id TEXT,
+                occurred_at INTEGER NOT NULL,
+                ingested_at INTEGER NOT NULL DEFAULT (unixepoch()),
+                title TEXT NOT NULL DEFAULT '',
+                body TEXT NOT NULL DEFAULT '',
+                payload_json TEXT NOT NULL DEFAULT '{}',
+                UNIQUE(source, external_id)
+            ) STRICT;
+            CREATE INDEX IF NOT EXISTS event_occurred ON event(occurred_at DESC, id DESC);
+            CREATE INDEX IF NOT EXISTS event_source_kind ON event(source, kind, occurred_at DESC);
+            CREATE VIRTUAL TABLE IF NOT EXISTS event_fts USING fts5(
+                title, body, source, kind, content='event', content_rowid='id', tokenize='unicode61'
+            );
+            CREATE TRIGGER IF NOT EXISTS event_insert AFTER INSERT ON event BEGIN
+                INSERT INTO event_fts(rowid, title, body, source, kind)
+                VALUES(new.id, new.title, new.body, new.source, new.kind);
+            END;
+            CREATE TRIGGER IF NOT EXISTS event_delete AFTER DELETE ON event BEGIN
+                INSERT INTO event_fts(event_fts, rowid, title, body, source, kind)
+                VALUES('delete', old.id, old.title, old.body, old.source, old.kind);
+            END;
+            CREATE TRIGGER IF NOT EXISTS event_update AFTER UPDATE ON event BEGIN
+                INSERT INTO event_fts(event_fts, rowid, title, body, source, kind)
+                VALUES('delete', old.id, old.title, old.body, old.source, old.kind);
+                INSERT INTO event_fts(rowid, title, body, source, kind)
+                VALUES(new.id, new.title, new.body, new.source, new.kind);
+            END;
+            CREATE TABLE IF NOT EXISTS sync_state (
+                source TEXT PRIMARY KEY CHECK(length(trim(source)) BETWEEN 1 AND 64),
+                cursor TEXT,
+                last_synced_at INTEGER NOT NULL,
+                last_count INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT
+            ) STRICT;
+            PRAGMA user_version=3;",
+        )?;
+        tx.commit()?;
+    }
     Ok(db)
 }
 

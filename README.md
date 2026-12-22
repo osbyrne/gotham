@@ -43,7 +43,7 @@ The popup shows the next action and its reason. Review the editable page title, 
 
 Site activity starts off. Start sampling requests tab and idle access. Once per minute it checks the focused normal window while the computer is active and sends only the active web hostname. Incognito, IP addresses, local single-label names, .local, localhost and excluded domains and subdomains are skipped. Hostnames may still reveal private information. Missed samples are dropped. Today shows the five most sampled sites using the destination's clock. These counts are approximate and do not establish progress.
 
-Stop sampling and Clear site history in the extension to erase samples for the whole connected workspace. Mac capture controls are independent. Changing destinations turns sampling off. Gotham stores at most one sample per minute in gotham.sqlite and prunes samples older than 30 days on browser requests. Saved tasks remain until deleted separately.
+Stop sampling and Clear site history in the extension to erase samples for the whole connected workspace. Mac capture controls are independent. Changing destinations turns sampling off. Gotham stores at most one sample per minute in gotham.sqlite and retains samples and synced hourly summaries until you clear site history. Saved tasks remain until deleted separately.
 
 Run `bun test web extension` for frontend tests.
 
@@ -57,7 +57,7 @@ The recorder checks the foreground app every five seconds and on workspace chang
 
 Window titles are off by default and require Accessibility permission. They can reveal private browsing or document names. Disabling titles stops future collection. Clear history deletes all recorded intervals, including titles, and leaves capture settings unchanged. Pause first to keep the history empty.
 
-The desktop recorder uses a separate owner-only SQLite file at `~/.gotham/activity.sqlite` or inside `GOTHAM_DATA`. It is unencrypted and may be included in system backups. Gotham prunes intervals ending more than 30 days ago at startup and hourly while running. The browser server does not expose this database. No screenshots, typed text, clipboard contents or remote uploads are part of this recorder.
+The desktop recorder uses a separate owner-only SQLite file at `~/.gotham/activity.sqlite` or inside `GOTHAM_DATA`. It is unencrypted and may be included in system backups. Gotham keeps intervals until you clear activity history. Clearing also removes any copies synced to gotham.sqlite. The browser server does not expose this database. No screenshots, typed text, clipboard contents or remote uploads are part of this recorder.
 
 Run `bun test web` for the daily time calculations in addition to the checks above.
 

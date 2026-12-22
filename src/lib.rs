@@ -3,6 +3,7 @@ pub mod browser;
 #[cfg(feature = "server")]
 pub mod vision;
 
+pub mod bucket;
 pub mod calendar;
 pub mod health;
 pub mod library;
@@ -45,6 +46,56 @@ impl Workspace {
     pub fn activity_path(&self) -> PathBuf {
         self.db.with_file_name("activity.sqlite")
     }
+
+    pub fn sync_bucket(&self, source: &str) -> anyhow::Result<Vec<bucket::SyncSummary>> {
+        bucket::sync_source(self, source)
+    }
+
+    pub fn bucket_stats(&self) -> anyhow::Result<serde_json::Value> {
+        bucket::stats(&store::open(&self.db)?)
+    }
+
+    pub fn search_bucket(
+        &self,
+        query: &bucket::SearchQuery,
+    ) -> anyhow::Result<Vec<serde_json::Value>> {
+        bucket::search_events(&store::open(&self.db)?, query)
+    }
+
+    pub fn ingest_bucket_event(&self, input: &bucket::EventInput) -> anyhow::Result<i64> {
+        bucket::ingest_event(&mut store::open(&self.db)?, input)
+    }
+
+    pub fn bucket_timeline(
+        &self,
+        start_ts: i64,
+        end_ts: i64,
+        sources: &[String],
+        limit: i64,
+    ) -> anyhow::Result<Vec<serde_json::Value>> {
+        bucket::timeline(&store::open(&self.db)?, start_ts, end_ts, sources, limit)
+    }
+
+    pub fn clear_activity_history(&self) -> anyhow::Result<()> {
+        let mut db = store::open(&self.db)?;
+        db.execute(
+            "ATTACH DATABASE ? AS recorder",
+            [self
+                .activity_path()
+                .to_str()
+                .ok_or_else(|| anyhow::anyhow!("Invalid activity path"))?],
+        )?;
+        db.execute_batch("PRAGMA secure_delete=ON;")?;
+        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute("DELETE FROM recorder.events", [])?;
+        tx.execute(
+            "DELETE FROM event WHERE source='mac_activity' AND external_id GLOB 'mac:[0-9]*'",
+            [],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn plan(&self, input: store::Request) -> Result<serde_json::Value, PlanError> {
         let mut db = store::open(&self.db).map_err(|_| PlanError::Unavailable)?;
         store::handle(&mut db, input).map_err(|error| {

@@ -692,8 +692,8 @@ async function refreshActivity(action = "read") {
         data.failed
           ? "Could not save activity."
           : data.enabled
-            ? "Recording on this Mac · 30-day local history"
-            : "Capture paused · 30-day local history",
+            ? "Recording on this Mac · History kept until cleared"
+            : "Capture paused · History kept until cleared",
         btn(
           "capture",
           data.enabled ? "Pause capture" : "Start capture",
@@ -1338,7 +1338,7 @@ document.addEventListener("click", (e) => {
           clear ? "Clear all activity?" : "Record window titles?",
           clear
             ? "<p>Delete the entire local activity history. Capture settings stay unchanged.</p>"
-            : "<p>Titles can include private document names, messages and browser pages. Gotham stores them in local SQLite for up to 30 days. Accessibility permission is required.</p>",
+            : "<p>Titles can include private document names, messages and browser pages. Gotham stores them in local SQLite until you clear activity history. Accessibility permission is required.</p>",
           clear ? "Clear history" : "Enable titles",
           async () => {
             dialog.close();

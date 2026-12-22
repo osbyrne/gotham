@@ -100,19 +100,21 @@ fn ensure_passkey_schema(db: &Connection) -> Result<()> {
 
 fn handle(db: &mut Connection, request: Request) -> Result<Value> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    tx.execute_batch(
-        "CREATE TABLE IF NOT EXISTS browser_sample (
-        minute INTEGER PRIMARY KEY, host TEXT NOT NULL
-    ) STRICT;
-    DELETE FROM browser_sample WHERE minute < unixepoch()/60 - 43200;",
-    )?;
     let result = match request {
         Request::Summary => {
             let day: String = tx.query_row("SELECT date('now','localtime')", [], |r| r.get(0))?;
             let next=store::queue(&tx,&day)?.into_iter().find(|t|t["done"].is_null() && t["paused"]==0 && t["later"]==0)
             .map(|t|json!({"title":t["title"],"reason":t["reason"],"project":t["project"],"minutes":t["minutes"]}));
+            let sites = store::rows(
+                &tx,
+                "SELECT host, count(*) AS samples FROM browser_sample
+                 WHERE minute >= unixepoch(?1, 'utc') / 60
+                   AND minute < unixepoch(?1, '+1 day', 'utc') / 60
+                 GROUP BY host ORDER BY samples DESC, host LIMIT 5",
+                [day],
+            )?;
             json!({"next":next,"projects":store::rows(&tx,"SELECT name FROM project WHERE paused=0 ORDER BY name",[])?,
-                "sites":store::rows(&tx,"SELECT host,count(*) AS samples FROM browser_sample WHERE date(minute*60,'unixepoch','localtime')=? GROUP BY host ORDER BY samples DESC,host LIMIT 5",[day])?})
+                "sites":sites})
         }
         Request::Capture {
             id,
@@ -170,6 +172,11 @@ fn handle(db: &mut Connection, request: Request) -> Result<Value> {
         }
         Request::Clear => {
             tx.execute("DELETE FROM browser_sample", [])?;
+            tx.execute(
+                "DELETE FROM event WHERE source='chrome' AND kind='browsing_hour'
+                 AND external_id GLOB 'chrome:*:*'",
+                [],
+            )?;
             json!({})
         }
     };
@@ -1033,22 +1040,29 @@ mod tests {
     }
 
     #[test]
-    fn samples_are_limited_and_erasable() -> Result<()> {
+    fn samples_are_retained_until_cleared_but_summary_only_shows_today() -> Result<()> {
         let mut db = store::open(":memory:".as_ref())?;
         let sample = |host: &str| Request::Sample { host: host.into() };
         assert!(handle(&mut db, sample("example.org/private")).is_err());
         handle(&mut db, sample("example.org"))?;
-        db.execute("INSERT INTO browser_sample VALUES(0,'expired')", [])?;
+        db.execute("INSERT INTO browser_sample VALUES(0,'yesterday.org')", [])?;
         assert_eq!(
-            handle(&mut db, Request::Summary)?["sites"][0]["host"],
-            "example.org"
+            handle(&mut db, Request::Summary)?["sites"],
+            json!([{"host":"example.org","samples":1}])
         );
         assert_eq!(
             db.query_row("SELECT count(*) FROM browser_sample", [], |r| r
                 .get::<_, i64>(0))?,
-            1
+            2
         );
+        assert_eq!(crate::bucket::sync_browser(&mut db)?.ingested, 2);
         handle(&mut db, Request::Clear)?;
+        assert_eq!(
+            db.query_row("SELECT count(*) FROM browser_sample", [], |r| r
+                .get::<_, i64>(0))?,
+            0
+        );
+        assert_eq!(crate::bucket::stats(&db)?["total"], 0);
         assert_eq!(handle(&mut db, Request::Summary)?["sites"], json!([]));
         Ok(())
     }

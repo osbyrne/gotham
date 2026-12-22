@@ -145,15 +145,15 @@ fn migrates_v1_database_and_logs_focus_sessions() -> Result<()> {
     let mut db = open(&db_path)?;
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))?,
-        2
+        3
     );
     assert_eq!(
         db.query_row(
-            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('calendar_entry','browser_sample')",
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('calendar_entry','browser_sample','event','event_fts','sync_state')",
             [],
             |r| r.get::<_, i64>(0)
         )?,
-        2
+        5
     );
 
     let backdate = |db: &Connection, id: i64| -> Result<()> {
