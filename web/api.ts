@@ -1,7 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Effect } from "effect";
 
-type Endpoint = "plan" | "library" | "github" | "calendar" | "health";
+type Endpoint = "plan" | "library" | "github" | "calendar" | "health" | "intel";
 
 async function request(endpoint: Endpoint, input?: unknown) {
   if (isTauri()) {

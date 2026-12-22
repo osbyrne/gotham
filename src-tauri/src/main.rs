@@ -27,6 +27,14 @@ fn health(
 }
 
 #[tauri::command(async)]
+fn intel(
+    workspace: State<'_, Workspace>,
+    input: gotham::intel::IntelCommand,
+) -> Result<Value, String> {
+    gotham::intel::handle(workspace.inner(), input).map_err(|error| error.to_string())
+}
+
+#[tauri::command(async)]
 fn meal_photo(workspace: State<'_, Workspace>, id: i64) -> Result<Value, String> {
     workspace.meal_photo_data_url(id).map_err(|e| e.to_string())
 }
@@ -97,6 +105,7 @@ fn main() {
             plan,
             calendar,
             health,
+            intel,
             meal_photo,
             local_library,
             github,
@@ -108,6 +117,7 @@ fn main() {
         plan,
         calendar,
         health,
+        intel,
         meal_photo,
         local_library,
         github

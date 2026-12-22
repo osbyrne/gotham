@@ -1,4 +1,4 @@
-use gotham::{PlanError, Workspace, calendar, health, library, store};
+use gotham::{PlanError, Workspace, calendar, health, intel, library, store};
 
 use axum::{
     Json, Router,
@@ -77,6 +77,18 @@ async fn health_api(
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))
 }
 
+async fn intel_api(
+    State(app): State<Shared>,
+    Json(input): Json<intel::IntelCommand>,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    let workspace = app.workspace.clone();
+    tokio::task::spawn_blocking(move || intel::handle(&workspace, input))
+        .await
+        .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?
+        .map(Json)
+        .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))
+}
+
 async fn meal_photo_api(
     State(app): State<Shared>,
     AxumPath(id): AxumPath<i64>,
@@ -128,6 +140,7 @@ async fn serve() -> anyhow::Result<()> {
         .route("/api/plan", post(plan))
         .route("/api/calendar", post(calendar_api))
         .route("/api/health", post(health_api))
+        .route("/api/intel", post(intel_api))
         .route("/api/meal-photo/{id}", get(meal_photo_api))
         .route(
             "/api/library",

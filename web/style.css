@@ -588,6 +588,36 @@ header {
 .stats section {
   gap: 6px;
 }
+.intel-sections {
+  display: grid;
+  gap: 18px;
+}
+.intel-sections .tools {
+  margin: 0;
+}
+.intel-sections .record {
+  align-items: flex-start;
+}
+.intel-sections .record:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.intel-sections .record > .buttons {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+.intel-sections .record p {
+  margin: 4px 0;
+}
+.intel-brief {
+  margin-top: 6px;
+  white-space: pre-line;
+}
+@media (max-width: 540px) {
+  .intel-sections .record {
+    flex-direction: column;
+  }
+}
 .reviewline {
   border-radius: 0;
   font-weight: 450;

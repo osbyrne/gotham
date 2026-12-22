@@ -9,6 +9,7 @@ pub mod calendar;
 pub mod cli;
 pub mod decision;
 pub mod health;
+pub mod intel;
 pub mod library;
 pub mod mcp;
 pub mod ontology;

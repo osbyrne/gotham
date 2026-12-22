@@ -128,6 +128,7 @@ function render() {
   if (page !== "calendar") calScrolled = false;
   $("#view").innerHTML = {
     now,
+    inbox,
     tasks,
     calendar,
     projects,
@@ -136,6 +137,7 @@ function render() {
     activity,
     health,
   }[page]();
+  if (page === "inbox") refreshInbox();
   if (page === "calendar") refreshCalendar();
   if (page === "activity") refreshActivity();
   if (page === "health") refreshHealth();
@@ -959,6 +961,149 @@ async function refreshHealth(payload = { op: "read" }) {
   }
 }
 
+let intelQuery = "",
+  intelSource = "",
+  intelSearchRequest = 0;
+
+function intelTime(seconds) {
+  const date = new Date(seconds * 1000);
+  return Number.isNaN(date.getTime()) ? "—" : formatIsoDayTime(date);
+}
+const intelSnippet = (text, max) =>
+  text.length > max ? text.slice(0, max).trimEnd() + "…" : text;
+
+function intelDecision(decision, pending) {
+  const { action_type, rationale, autonomy_tier, actor, args, status, undo, id, result } =
+    decision;
+  const buttons = pending
+    ? btn("intel-approve", "Approve", "primary", id) +
+      btn("intel-reject", "Reject", "secondary", id)
+    : status === "executed" && undo != null
+      ? btn("intel-undo", "Undo", "secondary", id)
+      : "";
+  return `<article class="record">
+    <div><strong>${esc(action_type.replaceAll("_", " "))}</strong>
+    <small>${pending ? `Tier ${esc(autonomy_tier)} · ${esc(actor)}` : badge(status)}</small>
+    <p>${esc(rationale)}</p>
+    ${pending ? `<small><code>${esc(intelSnippet(JSON.stringify(args ?? {}), 240))}</code></small>` : ""}
+    ${status === "failed" && result?.error ? `<small>${esc(result.error)}</small>` : ""}</div>
+    ${buttons ? `<div class="buttons">${buttons}</div>` : ""}
+  </article>`;
+}
+
+function inbox(data) {
+  if (!data)
+    return title("Inbox", "") + '<p id="intel-loading" role="status">Loading Inbox…</p>';
+  const { stats, proposed, recent_decisions, commitments, reports } = data;
+  const total = stats.total_events ?? stats.total;
+  const sources = [...new Set(stats.counts.map(({ source }) => source))];
+  const lastSync = Math.max(0, ...stats.sync_state.map(({ last_synced_at }) => last_synced_at));
+  const brief = reports.find(({ kind }) => kind === "brief");
+  const recent = recent_decisions.filter(({ status }) => status !== "proposed");
+  const metric = (label, value) =>
+    `<section class="panel"><small>${label}</small><h2>${esc(value)}</h2></section>`;
+  const empty = (message) => `<p class="empty">${message}</p>`;
+  return (
+    title(
+      "Inbox",
+      `${total} events · ${sources.length} sources · ${lastSync ? "Last sync " + intelTime(lastSync) : "Never synced"}`,
+      `<div class="buttons">${btn("intel-sync", "Sync sources", "secondary")}${btn("intel-brief", "Generate brief", "primary")}</div>`,
+    ) +
+    `<div class="stats">
+      ${metric("Pending approvals", proposed.length)}
+      ${metric("Bucket events", total)}
+      ${metric("Open commitments", commitments.length)}
+    </div>
+    <div class="intel-sections">
+      <section class="panel"><h3>Pending tier 2 approvals</h3>
+        <div>${proposed.map((decision) => intelDecision(decision, true)).join("") || empty("No pending approvals.")}</div>
+      </section>
+      <section class="panel"><h3>Recent decisions &amp; audit</h3>
+        <div>${recent.map((decision) => intelDecision(decision, false)).join("") || empty("No resolved decisions yet.")}</div>
+      </section>
+      <section class="panel"><h3>Search bucket</h3>
+        <form class="tools" id="intel-search">
+          <label class="search">${icon("search", 17)}<input id="intel-query" name="query" type="search" value="${esc(intelQuery)}" placeholder="Search events" aria-label="Search events"></label>
+          <select name="source" aria-label="Event source"><option value="">All sources</option>${sources.map((source) => `<option value="${esc(source)}" ${source === intelSource ? "selected" : ""}>${esc(source)}</option>`).join("")}</select>
+          <button type="submit" class="secondary">Search</button>
+        </form>
+        <div id="intel-results" aria-live="polite"></div>
+      </section>
+      <section class="panel"><h3>Open commitments &amp; latest brief</h3>
+        <div>${commitments.map((commitment) => `<article class="record"><div>
+          <strong>${esc(commitment.statement)}</strong>
+          <small>${[commitment.counterparty_name, commitment.project_name, commitment.due_at == null ? "" : "Due " + intelTime(commitment.due_at)].filter(Boolean).map(esc).join(" · ")}</small>
+          </div>${btn("intel-done", "Done", "secondary", commitment.id, "Mark " + commitment.statement + " done")}</article>`).join("") || empty("No open commitments.")}</div>
+        ${brief ? `<div><h4>${esc(brief.title)}</h4><p class="intel-brief">${esc(brief.summary_md.replace(/^# .*\n+/, "").replace(/^## /gm, "").replace(/^- /gm, "• "))}</p></div>` : empty("No brief generated yet.")}
+      </section>
+    </div>`
+  );
+}
+
+async function refreshInbox() {
+  const loading = $("#intel-loading");
+  try {
+    const data = await api("intel", { op: "overview" });
+    if (!loading.isConnected) return;
+    $("#view").innerHTML = inbox(data);
+    searchBucket($("#intel-search"));
+  } catch (error) {
+    if (loading.isConnected) loading.textContent = error.message;
+  }
+}
+
+async function searchBucket(form) {
+  const target = $("#intel-results");
+  const request = ++intelSearchRequest;
+  const fields = new FormData(form);
+  intelQuery = fields.get("query").trim();
+  intelSource = fields.get("source");
+  target.textContent = "Searching…";
+  try {
+    const { events } = await api("intel", {
+      op: "search",
+      query: intelQuery || null,
+      source: intelSource || null,
+      limit: 30,
+    });
+    if (request !== intelSearchRequest || !target.isConnected) return;
+    target.innerHTML = events.map((event) => `<article class="record"><div>
+      <small>${esc(event.source)} · ${esc(event.kind)} · ${esc(intelTime(event.occurred_at))}</small>
+      <strong>${esc(event.title || event.kind)}</strong>
+      ${event.body ? `<p>${esc(intelSnippet(event.body, 240))}</p>` : ""}
+    </div></article>`).join("") || '<p class="empty">No matching events.</p>';
+  } catch (error) {
+    if (request === intelSearchRequest && target.isConnected)
+      target.textContent = error.message;
+  }
+}
+
+async function updateInbox(button, input, message) {
+  busy = true;
+  button.disabled = true;
+  try {
+    const result = await api("intel", input);
+    if (result.status === "executed" || result.status === "undone") {
+      try {
+        state = await api("plan", { op: "read" });
+      } catch {
+        message += ". Could not refresh the plan.";
+      }
+    }
+    if (result.status === "failed") message = result.result?.error || "Decision failed.";
+    const failedSources = result.sync
+      ?.filter(({ error }) => error)
+      .map(({ source }) => source);
+    if (failedSources?.length) message = "Could not sync " + failedSources.join(", ");
+    toast(message);
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
 function review() {
   const w = state.week,
     r = state.reviews.find((s) => s.week === w),
@@ -1209,6 +1354,24 @@ document.addEventListener("click", (e) => {
   switch (op) {
     case "search":
       searchTasks();
+      break;
+    case "intel-sync":
+      updateInbox(b, { op: "sync" }, "Sources synced");
+      break;
+    case "intel-brief":
+      updateInbox(b, { op: "brief" }, "Brief generated");
+      break;
+    case "intel-approve":
+      updateInbox(b, { op: "approve_decision", id }, "Decision approved");
+      break;
+    case "intel-reject":
+      updateInbox(b, { op: "reject_decision", id }, "Decision rejected");
+      break;
+    case "intel-undo":
+      updateInbox(b, { op: "undo_decision", id }, "Decision undone");
+      break;
+    case "intel-done":
+      updateInbox(b, { op: "update_commitment", id, status: "done" }, "Commitment completed");
       break;
     case "cal-mode":
       calMode = key === "week" ? "week" : "day";
@@ -1462,6 +1625,15 @@ document.addEventListener("click", (e) => {
         if (op === "start" && !dialog.open) go("now");
       });
   }
+});
+document.addEventListener("submit", (e) => {
+  if (e.target.id !== "intel-search") return;
+  e.preventDefault();
+  searchBucket(e.target);
+});
+document.addEventListener("change", (e) => {
+  if (e.target.name === "source" && e.target.form?.id === "intel-search")
+    e.target.form.requestSubmit();
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "query") {

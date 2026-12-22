@@ -5,6 +5,7 @@ import { BrowserHost, Html } from "effect/ui/html";
 
 export const pages = {
   now: ["calendar-clock", "Today"],
+  inbox: ["sparkles", "Inbox"],
   tasks: ["list-todo", "Tasks"],
   calendar: ["calendar-days", "Calendar"],
   projects: ["folders", "Projects"],
