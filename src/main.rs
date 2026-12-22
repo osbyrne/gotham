@@ -1,4 +1,4 @@
-use gotham::{PlanError, Workspace, calendar, health, intel, library, store};
+use gotham::{PlanError, Workspace, calendar, connectors, health, intel, library, store};
 
 use axum::{
     Json, Router,
@@ -89,6 +89,17 @@ async fn intel_api(
         .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))
 }
 
+async fn connectors_api(
+    State(app): State<Shared>,
+    Json(input): Json<connectors::ConnectorCommand>,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    let workspace = app.workspace.clone();
+    connectors::handle(&workspace, input)
+        .await
+        .map(Json)
+        .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))
+}
+
 async fn meal_photo_api(
     State(app): State<Shared>,
     AxumPath(id): AxumPath<i64>,
@@ -131,6 +142,7 @@ async fn serve() -> anyhow::Result<()> {
     let browser = gotham::browser::router(workspace.clone(), host.clone())?;
     let mobile = gotham::health::mobile_router(workspace.clone())?;
     gotham::health::spawn_mobile_lan_server(workspace.clone());
+    gotham::connectors::spawn_oauth_callback_server(workspace.clone());
     let app = Arc::new(App { workspace, host });
     let router = Router::new()
         .fallback_service(tower_http::services::ServeDir::new(concat!(
@@ -141,6 +153,7 @@ async fn serve() -> anyhow::Result<()> {
         .route("/api/calendar", post(calendar_api))
         .route("/api/health", post(health_api))
         .route("/api/intel", post(intel_api))
+        .route("/api/connectors", post(connectors_api))
         .route("/api/meal-photo/{id}", get(meal_photo_api))
         .route(
             "/api/library",

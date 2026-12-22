@@ -35,6 +35,30 @@ fn intel(
 }
 
 #[tauri::command(async)]
+async fn connectors(
+    workspace: State<'_, Workspace>,
+    input: gotham::connectors::ConnectorCommand,
+) -> Result<Value, String> {
+    let result = gotham::connectors::handle(workspace.inner(), input)
+        .await
+        .map_err(|error| error.to_string())?;
+    #[cfg(target_os = "macos")]
+    if let Some(url) = result.get("authorize_url").and_then(Value::as_str) {
+        let status = std::process::Command::new("/usr/bin/open")
+            .arg(url)
+            .status()
+            .map_err(|error| format!("Could not open the browser: {error}"))?;
+        if !status.success() {
+            return Err("Could not open the browser for authorization.".into());
+        }
+        let mut opened = result;
+        opened["browser_opened"] = Value::Bool(true);
+        return Ok(opened);
+    }
+    Ok(result)
+}
+
+#[tauri::command(async)]
 fn meal_photo(workspace: State<'_, Workspace>, id: i64) -> Result<Value, String> {
     workspace.meal_photo_data_url(id).map_err(|e| e.to_string())
 }
@@ -106,6 +130,7 @@ fn main() {
             calendar,
             health,
             intel,
+            connectors,
             meal_photo,
             local_library,
             github,
@@ -118,6 +143,7 @@ fn main() {
         calendar,
         health,
         intel,
+        connectors,
         meal_photo,
         local_library,
         github

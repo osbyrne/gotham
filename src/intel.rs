@@ -1,5 +1,5 @@
-use crate::{Workspace, bucket};
-use anyhow::Result;
+use crate::{Workspace, bucket, decision, ontology, store};
+use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -15,11 +15,60 @@ pub enum IntelCommand {
         query: Option<String>,
         source: Option<String>,
         kind: Option<String>,
+        start_ts: Option<i64>,
+        end_ts: Option<i64>,
         limit: Option<i64>,
+    },
+    GetEvents {
+        ids: Vec<i64>,
+    },
+    QuerySql {
+        sql: String,
+        limit: Option<i64>,
+    },
+    ListEntities {
+        kind: Option<String>,
+        query: Option<String>,
+        limit: Option<i64>,
+    },
+    GetEntity {
+        id_or_name: String,
+    },
+    UpsertEntity {
+        kind: String,
+        name: String,
+        #[serde(default)]
+        aliases: Vec<String>,
+        summary: Option<String>,
+        metadata: Option<Value>,
+    },
+    LinkEntities {
+        from_entity_id: i64,
+        to_entity_id: i64,
+        relation: String,
+        confidence: Option<f64>,
+        evidence_event_id: Option<i64>,
+        notes: Option<String>,
+    },
+    RecordCommitment {
+        statement: String,
+        direction: Option<String>,
+        counterparty_entity_id: Option<i64>,
+        project_entity_id: Option<i64>,
+        due_at: Option<i64>,
+        notes: Option<String>,
     },
     Brief {
         period_days: Option<i64>,
         persist: Option<bool>,
+    },
+    ProposeDecision {
+        action_type: String,
+        args: Value,
+        rationale: String,
+        #[serde(default)]
+        evidence_event_ids: Vec<i64>,
+        autonomy_tier: Option<i64>,
     },
     ApproveDecision {
         id: i64,
@@ -47,9 +96,9 @@ pub fn handle(workspace: &Workspace, cmd: IntelCommand) -> Result<Value> {
             "proposed": workspace.list_decisions(Some("proposed"), 50)?,
             "recent_decisions": workspace.list_decisions(None, 30)?,
             "decision_stats": workspace.decision_stats()?,
-            "commitments": workspace.list_commitments(Some("open"), None, 25)?,
-            "entities": workspace.list_entities(None, None, 25)?,
-            "reports": workspace.list_reports(5)?,
+            "commitments": workspace.list_commitments(Some("open"), None, 50)?,
+            "entities": workspace.list_entities(None, None, 100)?,
+            "reports": workspace.list_reports(10)?,
         })),
         IntelCommand::Sync {
             source,
@@ -65,21 +114,119 @@ pub fn handle(workspace: &Workspace, cmd: IntelCommand) -> Result<Value> {
             query,
             source,
             kind,
+            start_ts,
+            end_ts,
             limit,
         } => {
             let events = workspace.search_bucket(&bucket::SearchQuery {
                 query,
                 source,
                 kind,
+                start_ts,
+                end_ts,
                 limit,
-                ..Default::default()
             })?;
             Ok(json!({ "events": events }))
+        }
+        IntelCommand::GetEvents { ids } => {
+            if ids.is_empty() {
+                return Ok(json!({ "events": [] }));
+            }
+            let db = store::open(&workspace.db)?;
+            let ids_json = serde_json::to_string(&ids)?;
+            let events = bucket::event_rows(
+                &db,
+                "SELECT * FROM event WHERE id IN (SELECT value FROM json_each(?1)) ORDER BY occurred_at DESC, id DESC",
+                [ids_json],
+            )?;
+            Ok(json!({ "events": events }))
+        }
+        IntelCommand::QuerySql { sql, limit } => {
+            workspace.query_readonly_sql(&sql, limit.unwrap_or(100))
+        }
+        IntelCommand::ListEntities { kind, query, limit } => Ok(json!({
+            "entities": workspace.list_entities(kind.as_deref(), query.as_deref(), limit.unwrap_or(100))?
+        })),
+        IntelCommand::GetEntity { id_or_name } => workspace
+            .get_entity(&id_or_name)?
+            .context("Unknown entity"),
+        IntelCommand::UpsertEntity {
+            kind,
+            name,
+            aliases,
+            summary,
+            metadata,
+        } => {
+            let id = workspace.upsert_entity(&ontology::EntityInput {
+                kind,
+                name,
+                aliases,
+                summary,
+                metadata,
+            })?;
+            workspace
+                .get_entity(&id.to_string())?
+                .context("Entity not found after upsert")
+        }
+        IntelCommand::LinkEntities {
+            from_entity_id,
+            to_entity_id,
+            relation,
+            confidence,
+            evidence_event_id,
+            notes,
+        } => {
+            let edge_id = workspace.link_entities(&ontology::EdgeInput {
+                from_entity_id,
+                to_entity_id,
+                relation,
+                confidence,
+                evidence_event_id,
+                notes,
+            })?;
+            Ok(json!({
+                "edge_id": edge_id,
+                "dossier": workspace.get_entity(&from_entity_id.to_string())?,
+            }))
+        }
+        IntelCommand::RecordCommitment {
+            statement,
+            direction,
+            counterparty_entity_id,
+            project_entity_id,
+            due_at,
+            notes,
+        } => {
+            let id = workspace.record_commitment(&ontology::CommitmentInput {
+                statement,
+                direction,
+                counterparty_entity_id,
+                project_entity_id,
+                due_at,
+                notes,
+                ..Default::default()
+            })?;
+            Ok(json!({ "commitment_id": id }))
         }
         IntelCommand::Brief {
             period_days,
             persist,
         } => workspace.generate_brief(period_days.unwrap_or(7), persist.unwrap_or(true)),
+        IntelCommand::ProposeDecision {
+            action_type,
+            args,
+            rationale,
+            evidence_event_ids,
+            autonomy_tier,
+        } => workspace.propose_decision(&decision::DecisionInput {
+            action_type,
+            args,
+            rationale,
+            evidence_event_ids,
+            autonomy_tier,
+            actor: Some("user".into()),
+            policy_version: Some("v1".into()),
+        }),
         IntelCommand::ApproveDecision { id, feedback } => {
             workspace.approve_decision(id, feedback.as_deref())
         }
@@ -235,6 +382,48 @@ mod tests {
             plan()["plan"]["revision"],
             before["plan"]["revision"].as_i64().unwrap() + 2
         );
+        std::fs::remove_dir_all(ws.home)?;
+        Ok(())
+    }
+
+    #[test]
+    fn ontology_dossier_sql_and_event_lookup_work_through_intel() -> Result<()> {
+        let ws = crate::test_workspace()?;
+        let ev1 = ws.ingest_bucket_event(&serde_json::from_value(
+            json!({"source":"gmail","kind":"email","title":"Contract review","body":"Alice approved"}),
+        )?)?;
+        let alice = run(
+            &ws,
+            json!({"op":"upsert_entity","kind":"person","name":"Alice","aliases":["alice@acme.io"],"summary":"VP Ops"}),
+        )?;
+        let alice_id = alice["entity"]["id"].as_i64().unwrap();
+        let acme = run(
+            &ws,
+            json!({"op":"upsert_entity","kind":"organization","name":"Acme"}),
+        )?;
+        let acme_id = acme["entity"]["id"].as_i64().unwrap();
+        let linked = run(
+            &ws,
+            json!({"op":"link_entities","from_entity_id":alice_id,"to_entity_id":acme_id,"relation":"works_at","evidence_event_id":ev1}),
+        )?;
+        assert_eq!(linked["dossier"]["outgoing_edges"][0]["to_name"], "Acme");
+
+        let events = run(&ws, json!({"op":"get_events","ids":[ev1]}))?;
+        assert_eq!(events["events"].as_array().unwrap().len(), 1);
+        assert_eq!(events["events"][0]["title"], "Contract review");
+
+        let sql = run(
+            &ws,
+            json!({"op":"query_sql","sql":"SELECT count(*) AS n FROM entity"}),
+        )?;
+        assert_eq!(sql["rows"][0][0], 2);
+
+        let comm = run(
+            &ws,
+            json!({"op":"record_commitment","statement":"Send countersigned PDF","direction":"outbound","counterparty_entity_id":alice_id}),
+        )?;
+        assert!(comm["commitment_id"].as_i64().is_some());
+
         std::fs::remove_dir_all(ws.home)?;
         Ok(())
     }

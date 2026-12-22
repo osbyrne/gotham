@@ -3,7 +3,11 @@ use serde_json::{Value, json};
 use std::{
     ffi::{CStr, c_char},
     path::Path,
-    sync::{Mutex, OnceLock, mpsc},
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tauri::{
@@ -253,15 +257,44 @@ pub fn activity(
 
 pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Gotham", true, None::<&str>)?;
+    let sync = MenuItem::with_id(app, "sync", "Sync local", true, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause", "Pause capture", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Gotham", true, None::<&str>)?;
     let indicator = MenuItem::with_id(app, "status", "Checking capture…", false, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&indicator, &open, &pause, &quit])?;
+    let menu = Menu::with_items(app, &[&indicator, &open, &sync, &pause, &quit])?;
+    let sync_item = sync.clone();
+    let syncing = Arc::new(AtomicBool::new(false));
     TrayIconBuilder::new()
         .icon_templated(tauri::include_image!("icons/menu.png"))
         .menu(&menu)
-        .on_menu_event(|app, event| match event.id.as_ref() {
+        .on_menu_event(move |app, event| match event.id.as_ref() {
             "open" => show(app),
+            "sync" => {
+                if !syncing.swap(true, Ordering::SeqCst) {
+                    let _ = sync_item.set_enabled(false);
+                    let _ = sync_item.set_text("Syncing local…");
+                    let app_handle = app.clone();
+                    let sync_item = sync_item.clone();
+                    let syncing = Arc::clone(&syncing);
+                    let workspace = app.state::<gotham::Workspace>().inner().clone();
+                    tauri::async_runtime::spawn_blocking(move || {
+                        let ok = workspace.sync_bucket("all").is_ok()
+                            && workspace.bootstrap_ontology().is_ok();
+                        let _ = sync_item.set_text(if ok {
+                            "Sync local"
+                        } else {
+                            "Sync local (failed)"
+                        });
+                        let _ = sync_item.set_enabled(true);
+                        syncing.store(false, Ordering::SeqCst);
+                        if let Some(window) = app_handle.get_webview_window("main") {
+                            let _ = window.eval(
+                                "document.dispatchEvent(new CustomEvent('gotham:synced'))",
+                            );
+                        }
+                    });
+                }
+            }
             "quit" => app.exit(0),
             "pause" => {
                 if let Ok(mut recorder) = app.state::<Shared>().lock() {

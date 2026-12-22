@@ -7,6 +7,7 @@ pub mod analysis;
 pub mod bucket;
 pub mod calendar;
 pub mod cli;
+pub mod connectors;
 pub mod decision;
 pub mod health;
 pub mod intel;

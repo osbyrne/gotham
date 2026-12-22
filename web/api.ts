@@ -1,39 +1,33 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Effect } from "effect";
 
-type Endpoint = "plan" | "library" | "github" | "calendar" | "health" | "intel";
+export type Endpoint = "intel" | "connectors";
 
-async function request(endpoint: Endpoint, input?: unknown) {
+async function request<T>(endpoint: Endpoint, input: Record<string, unknown>): Promise<T> {
   if (isTauri()) {
-    return invoke(endpoint === "library" ? "local_library" : endpoint, {
-      input,
-    });
+    return invoke<T>(endpoint, { input });
   }
-  const response = await fetch("/api/" + endpoint, {
+  const response = await fetch(`/api/${endpoint}`, {
     headers: { "X-Gotham": "1", "Content-Type": "application/json" },
-    method: input ? "POST" : "GET",
-    body: input ? JSON.stringify(input) : undefined,
+    method: "POST",
+    body: JSON.stringify(input),
   });
-  if (response.status === 409) throw "conflict";
-  if (!response.ok)
-    throw endpoint === "github"
-      ? "GitHub unavailable. Check your gh login."
-      : response.status === 400
-        ? await response.text()
-        : "Could not load data from Gotham.";
-  return response.json();
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new Error(text.trim() || `Request failed (${response.status})`);
+  }
+  return response.json() as Promise<T>;
 }
 
-export function api(endpoint: Endpoint, input?: unknown) {
-  return Effect.runPromise(
-    Effect.tryPromise({
-      try: () => request(endpoint, input),
-      catch: (reason) =>
-        new Error(
-          typeof reason === "string"
-            ? reason
-            : "Could not load data from Gotham.",
-        ),
-    }),
-  );
+export function callApi<T>(
+  endpoint: Endpoint,
+  input: Record<string, unknown>,
+): Effect.Effect<T, Error> {
+  return Effect.tryPromise({
+    try: () => request<T>(endpoint, input),
+    catch: (reason) =>
+      reason instanceof Error
+        ? reason
+        : new Error(typeof reason === "string" ? reason : "Request to Gotham failed."),
+  });
 }

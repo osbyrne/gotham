@@ -189,6 +189,29 @@ pub fn open(path: &Path) -> Result<Connection> {
         )?;
         tx.commit()?;
     }
+    if version < 7 {
+        let tx = db.transaction()?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS oauth_connection (
+                provider TEXT PRIMARY KEY CHECK(provider IN ('google', 'github', 'slack', 'notion', 'linear')),
+                client_id TEXT NOT NULL DEFAULT '',
+                client_secret TEXT NOT NULL DEFAULT '',
+                access_token TEXT NOT NULL DEFAULT '',
+                refresh_token TEXT NOT NULL DEFAULT '',
+                token_type TEXT NOT NULL DEFAULT 'Bearer',
+                scope TEXT NOT NULL DEFAULT '',
+                expires_at INTEGER,
+                account_id TEXT NOT NULL DEFAULT '',
+                account_label TEXT NOT NULL DEFAULT '',
+                metadata_json TEXT NOT NULL DEFAULT '{}',
+                status TEXT NOT NULL DEFAULT 'disconnected' CHECK(status IN ('disconnected', 'pending', 'connected', 'error')),
+                last_error TEXT,
+                updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+            ) STRICT;
+            PRAGMA user_version=7;",
+        )?;
+        tx.commit()?;
+    }
     Ok(db)
 }
 
