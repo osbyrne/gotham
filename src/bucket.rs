@@ -93,13 +93,21 @@ fn write_event(db: &Connection, input: &EventInput, skip_unchanged: bool) -> Res
 }
 
 pub fn ingest_event(db: &Connection, input: &EventInput) -> Result<i64> {
+    ensure!(
+        input.source != crate::decision::SOURCE,
+        "Reserved event source"
+    );
+    ingest_internal_event(db, input)
+}
+
+pub(crate) fn ingest_internal_event(db: &Connection, input: &EventInput) -> Result<i64> {
     write_event(db, input, false)?.context("Event was not written")
 }
 
 pub fn ingest_batch(db: &mut Connection, items: &[EventInput]) -> Result<usize> {
     let tx = db.transaction()?;
     for input in items {
-        write_event(&tx, input, false)?;
+        ingest_event(&tx, input)?;
     }
     tx.commit()?;
     Ok(items.len())
@@ -115,7 +123,7 @@ pub fn ingest_jsonl(db: &mut Connection, reader: impl BufRead) -> Result<usize> 
         }
         let input = serde_json::from_str(&line)
             .with_context(|| format!("Invalid event on line {}", index + 1))?;
-        write_event(&tx, &input, false)
+        ingest_event(&tx, &input)
             .with_context(|| format!("Could not ingest line {}", index + 1))?;
         count += 1;
     }

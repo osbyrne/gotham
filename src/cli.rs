@@ -1,6 +1,6 @@
 use crate::{
-    Workspace, bucket,
-    mcp::{self, Tool},
+    Workspace, bucket, decision,
+    mcp::{self, Resolution, Tool},
     ontology, store,
 };
 use anyhow::{Context, Result, bail, ensure};
@@ -23,10 +23,17 @@ const HELP: &str = "Usage
   gotham commitment list [--status <s>] [--entity <id>] [--limit <n>]
   gotham commitment add --statement <s> [--direction <d>] [--counterparty <id>] [--project <id>] [--due <unix>] [--notes <n>]
   gotham commitment status <id> <open|done|cancelled|expired> [--notes <n>]
+  gotham decision list [--status <s>] [--limit <n>]
+  gotham decision propose --action <type> --args <json> --rationale <text> [--tier <0|1|2>] [--evidence <id,id>] [--policy <v>] [--actor <a>]
+  gotham decision approve <id> [--feedback <text>]
+  gotham decision reject <id> [--feedback <text>]
+  gotham decision undo <id> [--feedback <text>]
+  gotham decision stats
   gotham brief [--days <1-365>] [--save] [--json]
   gotham mcp
   gotham help | -h | --help
 
+Tier 0 and 1 actions run immediately. Tier 2 requires approval. External actions are logged only.
 Times are Unix seconds. Search and timeline exclude the end time.
 Timeline and brief default to seven days. SQL defaults to 100 rows, maximum 500.
 Sync sources include all (default), tasks, calendar, browser, health, activity, library, github and all+github.";
@@ -210,6 +217,45 @@ fn parse(args: Vec<String>) -> Result<(Command, bool)> {
             ),
             other => bail!("Unknown commitment command {other}"),
         },
+        "decision" => Command::Tool(match a.positional("decision command")?.as_str() {
+            "list" => Tool::ListDecisions {
+                status: a.option("--status")?,
+                limit: a.number("--limit")?,
+            },
+            "stats" => Tool::DecisionStats {},
+            "propose" => {
+                let evidence_event_ids = a
+                    .option("--evidence")?
+                    .map(|s| {
+                        s.split(',')
+                            .map(|id| id.trim().parse())
+                            .collect::<Result<Vec<i64>, _>>()
+                    })
+                    .transpose()
+                    .context("Expected comma-separated evidence IDs")?
+                    .unwrap_or_default();
+                Tool::ProposeDecision(decision::DecisionInput {
+                    action_type: a.required("--action")?,
+                    args: serde_json::from_str(&a.required("--args")?)
+                        .context("Invalid JSON arguments")?,
+                    rationale: a.required("--rationale")?,
+                    evidence_event_ids,
+                    policy_version: a.option("--policy")?,
+                    actor: a.option("--actor")?,
+                    autonomy_tier: a.number("--tier")?,
+                })
+            }
+            op @ ("approve" | "reject" | "undo") => Tool::ResolveDecision {
+                id: a.positional("decision ID")?.parse()?,
+                resolution: match op {
+                    "approve" => Resolution::Approve,
+                    "reject" => Resolution::Reject,
+                    _ => Resolution::Undo,
+                },
+                feedback: a.option("--feedback")?,
+            },
+            other => bail!("Unknown decision command {other}"),
+        }),
         "brief" => {
             markdown = !a.flag("--json");
             Command::Tool(Tool::GenerateBrief {
@@ -268,11 +314,46 @@ mod tests {
             "commitment list --limit 1 --limit 10",
             "sync tasks extra",
             "brief --save --save",
+            "decision approve",
+            "decision undo nope",
+            "decision propose --action delete_task --args bad --rationale test",
+            "decision propose --action delete_task --args {} --rationale test --evidence 1,",
+            "decision execute 1",
         ] {
             assert!(parse(args(line)).is_err(), "{line}");
         }
         assert!(parse(args("brief")).unwrap().1);
         assert!(!parse(args("brief --json")).unwrap().1);
+    }
+
+    #[test]
+    fn decision_commands() -> Result<()> {
+        let ws = crate::test_workspace()?;
+        let run = |line: &str| parse(args(line))?.0.execute(&ws, io::empty());
+        run("ingest --kind note --source diary")?;
+        run("ingest --kind note --source journal")?;
+        let command = r#"decision propose --action defer_task --args {"id":1} --rationale Busy --tier 2 --policy test --actor me --evidence 1,2"#;
+        let row = run(command)?;
+        assert_eq!(row["evidence_event_ids"], json!([1, 2]));
+        assert_eq!(row["actor"], "me");
+        assert_eq!(row["policy_version"], "test");
+        assert_eq!(run("decision list --status proposed --limit 1")?[0], row);
+        assert_eq!(
+            run("decision approve 1 --feedback Yes")?["status"],
+            "executed"
+        );
+        assert_eq!(
+            run("decision undo 1 --feedback Early")?["feedback"],
+            "Early"
+        );
+        run(command)?;
+        assert_eq!(
+            run("decision reject 2 --feedback No")?["status"],
+            "rejected"
+        );
+        assert_eq!(run("decision stats")?["summary"]["total"], 2);
+        std::fs::remove_dir_all(ws.home)?;
+        Ok(())
     }
 
     #[test]

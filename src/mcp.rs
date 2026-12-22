@@ -1,9 +1,17 @@
-use crate::{Workspace, bucket, ontology};
+use crate::{Workspace, bucket, decision, ontology};
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
 use std::sync::LazyLock;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Resolution {
+    Approve,
+    Reject,
+    Undo,
+}
 
 #[derive(Deserialize)]
 #[serde(tag = "name", content = "arguments", rename_all = "snake_case")]
@@ -42,6 +50,17 @@ pub(crate) enum Tool {
         limit: Option<i64>,
     },
     RecordCommitment(ontology::CommitmentInput),
+    ProposeDecision(decision::DecisionInput),
+    ListDecisions {
+        status: Option<String>,
+        limit: Option<i64>,
+    },
+    ResolveDecision {
+        id: i64,
+        resolution: Resolution,
+        feedback: Option<String>,
+    },
+    DecisionStats {},
     GenerateBrief {
         period_days: Option<i64>,
         persist: Option<bool>,
@@ -102,6 +121,20 @@ impl Tool {
             Self::RecordCommitment(input) => {
                 Ok(json!({"commitment_id":ws.record_commitment(&input)?}))
             }
+            Self::ProposeDecision(input) => ws.propose_decision(&input),
+            Self::ListDecisions { status, limit: n } => {
+                Ok(json!(ws.list_decisions(status.as_deref(), limit(n))?))
+            }
+            Self::ResolveDecision {
+                id,
+                resolution,
+                feedback,
+            } => match resolution {
+                Resolution::Approve => ws.approve_decision(id, feedback.as_deref()),
+                Resolution::Reject => ws.reject_decision(id, feedback.as_deref()),
+                Resolution::Undo => ws.undo_decision(id, feedback.as_deref()),
+            },
+            Self::DecisionStats {} => ws.decision_stats(),
             Self::GenerateBrief {
                 period_days,
                 persist,
@@ -220,6 +253,36 @@ static TOOLS: LazyLock<Vec<Value>> = LazyLock::new(|| {
                 "source_event_id":integer,"notes":string
             }),
             &["statement"],
+        ),
+        tool(
+            "propose_decision",
+            "Run internal and reversible actions immediately. Tier 2, delete_task and external_action require approval. External actions are logged only.",
+            json!({
+                "action_type":{"type":"string","enum":decision::ACTIONS.iter().map(|(name,_)| name).collect::<Vec<_>>()},
+                "args":{"type":"object"},"rationale":{"type":"string","minLength":1,"maxLength":2000},
+                "evidence_event_ids":{"type":"array","items":integer},
+                "policy_version":string,"actor":string,
+                "autonomy_tier":{"type":"integer","enum":[0,1,2],"description":"Can raise the minimum tier. Set 2 to require approval."}
+            }),
+            &["action_type", "args", "rationale"],
+        ),
+        tool(
+            "list_decisions",
+            "List recent decisions with their results and available undo information.",
+            json!({"status":{"type":"string","enum":decision::STATUSES},"limit":limit}),
+            &[],
+        ),
+        tool(
+            "resolve_decision",
+            "Approve and execute a proposal, reject it, or undo a reversible execution. Check status for execution failures.",
+            json!({"id":integer,"resolution":{"type":"string","enum":["approve","reject","undo"]},"feedback":string}),
+            &["id", "resolution"],
+        ),
+        tool(
+            "decision_stats",
+            "Show approval rates for reviewed proposals, undo rates for executions, and recent feedback by policy.",
+            json!({}),
+            &[],
         ),
         tool(
             "generate_brief",
@@ -374,7 +437,7 @@ mod tests {
         );
         let reply = request(&ws, "tools/list", json!({}));
         let tools = reply["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 13);
+        assert_eq!(tools.len(), 17);
         assert!(
             tools.iter().all(|t| t["inputSchema"]["type"] == "object"
                 && t["inputSchema"]["properties"].is_object())
@@ -443,10 +506,53 @@ mod tests {
     }
 
     #[test]
+    fn decision_tools_share_proposals_and_feedback() -> Result<()> {
+        let ws = crate::test_workspace()?;
+        let proposal = json!({"action_type":"delete_task","args":{"id":1},"rationale":"Duplicate",
+            "autonomy_tier":0,"policy_version":"pilot","actor":"tester","evidence_event_ids":[]});
+        let row = call(&ws, "propose_decision", proposal.clone());
+        assert_eq!(row["autonomy_tier"], 2);
+        assert_eq!(
+            call(
+                &ws,
+                "list_decisions",
+                json!({"status":"proposed","limit":1})
+            )[0],
+            row
+        );
+        for (resolution, status) in [("approve", "executed"), ("undo", "undone")] {
+            assert_eq!(
+                call(
+                    &ws,
+                    "resolve_decision",
+                    json!({"id":row["id"],"resolution":resolution})
+                )["status"],
+                status
+            );
+        }
+        let row = call(&ws, "propose_decision", proposal);
+        assert_eq!(
+            call(
+                &ws,
+                "resolve_decision",
+                json!({"id":row["id"],"resolution":"reject","feedback":"Keep"})
+            )["feedback"],
+            "Keep"
+        );
+        let stats = call(&ws, "decision_stats", json!({}));
+        assert_eq!(stats["by_policy"][0]["policy_version"], "pilot");
+        assert_eq!(stats["summary"]["approval_rate"], 0.5);
+        std::fs::remove_dir_all(ws.home)?;
+        Ok(())
+    }
+
+    #[test]
     fn errors_and_stdio_framing() -> Result<()> {
         let ws = crate::test_workspace()?;
         for p in [
             json!({"name":"unknown"}),
+            json!({"name":"gotham_propose_decision","arguments":{"action_type":"delete_task","args":{"id":1},"rationale":"test","autonomy_tier":-1}}),
+            json!({"name":"gotham_resolve_decision","arguments":{"id":1,"resolution":"execute"}}),
             json!({"name":"gotham_ingest_event","arguments":{}}),
             json!({"name":"gotham_query_sql","arguments":{"sql":1}}),
             json!({"name":"gotham_sync","arguments":{"typo":1}}),

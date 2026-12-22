@@ -62,7 +62,7 @@ pub fn canonical_key(kind: &str, name: &str) -> String {
     format!("{}:{}", kind.trim().to_lowercase(), normalized_name(name))
 }
 
-fn checked_text<'a>(field: &str, value: &'a str, limit: usize) -> Result<&'a str> {
+pub(crate) fn checked_text<'a>(field: &str, value: &'a str, limit: usize) -> Result<&'a str> {
     let value = value.trim();
     ensure!(
         (1..=limit).contains(&value.chars().count()) && !value.contains('\0'),
@@ -84,7 +84,7 @@ pub fn upsert_entity(db: &mut Connection, input: &EntityInput) -> Result<i64> {
     Ok(id)
 }
 
-fn write_entity(db: &Connection, input: &EntityInput, bootstrap: bool) -> Result<i64> {
+pub(crate) fn write_entity(db: &Connection, input: &EntityInput, bootstrap: bool) -> Result<i64> {
     let kind = input.kind.trim().to_lowercase();
     ensure!(
         matches!(
@@ -280,7 +280,7 @@ pub fn get_entity(db: &Connection, id_or_name: &str) -> Result<Option<Value>> {
     })))
 }
 
-pub fn link_entities(db: &mut Connection, input: &EdgeInput) -> Result<i64> {
+pub fn link_entities(db: &Connection, input: &EdgeInput) -> Result<i64> {
     ensure!(
         input.from_entity_id != input.to_entity_id,
         "Cannot link an entity to itself"
@@ -296,7 +296,7 @@ pub fn link_entities(db: &mut Connection, input: &EdgeInput) -> Result<i64> {
     )?)
 }
 
-pub fn link_event_entity(db: &mut Connection, input: &EventEntityLink) -> Result<()> {
+pub fn link_event_entity(db: &Connection, input: &EventEntityLink) -> Result<()> {
     let role = checked_text("role", input.role.as_deref().unwrap_or("mentions"), 64)?;
     db.execute(
         "INSERT INTO event_entity(event_id,entity_id,role,confidence) VALUES(?,?,?,?)
@@ -311,7 +311,7 @@ pub fn link_event_entity(db: &mut Connection, input: &EventEntityLink) -> Result
     Ok(())
 }
 
-pub fn record_commitment(db: &mut Connection, input: &CommitmentInput) -> Result<i64> {
+pub fn record_commitment(db: &Connection, input: &CommitmentInput) -> Result<i64> {
     let statement = checked_text("statement", &input.statement, 600)?;
     let direction = input.direction.as_deref().unwrap_or("outbound");
     ensure!(
@@ -336,7 +336,7 @@ pub fn record_commitment(db: &mut Connection, input: &CommitmentInput) -> Result
 }
 
 pub fn update_commitment_status(
-    db: &mut Connection,
+    db: &Connection,
     id: i64,
     status: &str,
     notes: Option<&str>,
@@ -609,21 +609,21 @@ mod tests {
             evidence_event_id: Some(1),
             ..Default::default()
         };
-        let id = link_entities(&mut db, &edge)?;
+        let id = link_entities(&db, &edge)?;
         edge.confidence = Some(0.75);
         edge.notes = Some("Confirmed".into());
-        assert_eq!(link_entities(&mut db, &edge)?, id);
+        assert_eq!(link_entities(&db, &edge)?, id);
         let mut link = EventEntityLink {
             event_id: 1,
             entity_id: person,
             ..Default::default()
         };
-        link_event_entity(&mut db, &link)?;
+        link_event_entity(&db, &link)?;
         link.confidence = Some(0.4);
-        link_event_entity(&mut db, &link)?;
+        link_event_entity(&db, &link)?;
         link.role = Some("author".into());
         link.confidence = None;
-        link_event_entity(&mut db, &link)?;
+        link_event_entity(&db, &link)?;
 
         let sam = get_entity(&db, "Sam")?.unwrap();
         assert_eq!(sam["outgoing_edges"].as_array().unwrap().len(), 1);
@@ -665,16 +665,16 @@ mod tests {
             project_entity_id: Some(project),
             ..Default::default()
         };
-        let undated = record_commitment(&mut db, &input)?;
+        let undated = record_commitment(&db, &input)?;
         input.direction = Some("inbound".into());
         input.due_at = Some(100);
         input.project_entity_id = None;
         input.statement = "Check comments".into();
-        let later = record_commitment(&mut db, &input)?;
+        let later = record_commitment(&db, &input)?;
         input.due_at = Some(10);
         input.statement = "Send plan".into();
         input.counterparty_entity_id = None;
-        let first = record_commitment(&mut db, &input)?;
+        let first = record_commitment(&db, &input)?;
         let all = list_commitments(&db, None, None, 10)?;
         assert_eq!(
             all.iter()
@@ -692,7 +692,7 @@ mod tests {
             list_entities(&db, Some("person"), None, 10)?[0]["open_commitments"],
             2
         );
-        let done = update_commitment_status(&mut db, undated, "done", Some("Sent"))?;
+        let done = update_commitment_status(&db, undated, "done", Some("Sent"))?;
         assert_eq!(done["notes"], "Sent");
         assert_eq!(
             list_commitments(&db, Some("done"), Some(person), 10)?[0]["id"],
@@ -707,12 +707,12 @@ mod tests {
         );
         assert_eq!(list_commitments(&db, Some("open"), None, 1)?.len(), 1);
         for status in ["open", "expired", "cancelled"] {
-            let row = update_commitment_status(&mut db, undated, status, None)?;
+            let row = update_commitment_status(&db, undated, status, None)?;
             assert_eq!(row["status"], status);
             assert_eq!(row["notes"], "Sent");
         }
-        assert!(update_commitment_status(&mut db, undated, "unknown", None).is_err());
-        assert!(update_commitment_status(&mut db, 999, "open", None).is_err());
+        assert!(update_commitment_status(&db, undated, "unknown", None).is_err());
+        assert!(update_commitment_status(&db, 999, "open", None).is_err());
         Ok(())
     }
 
@@ -746,7 +746,7 @@ mod tests {
             relation: "knows".into(),
             ..Default::default()
         };
-        assert!(link_entities(&mut db, &edge).is_err());
+        assert!(link_entities(&db, &edge).is_err());
         edge.to_entity_id = b;
         let mut link = EventEntityLink {
             event_id: 1,
@@ -761,9 +761,9 @@ mod tests {
             edge.confidence = Some(invalid);
             link.confidence = Some(invalid);
             claim.confidence = Some(invalid);
-            assert!(link_entities(&mut db, &edge).is_err());
-            assert!(link_event_entity(&mut db, &link).is_err());
-            assert!(record_commitment(&mut db, &claim).is_err());
+            assert!(link_entities(&db, &edge).is_err());
+            assert!(link_event_entity(&db, &link).is_err());
+            assert!(record_commitment(&db, &claim).is_err());
         }
         edge.confidence = None;
         link.confidence = None;
@@ -772,16 +772,16 @@ mod tests {
             edge.relation = text.into();
             link.role = Some(text.into());
             claim.statement = text.into();
-            assert!(link_entities(&mut db, &edge).is_err());
-            assert!(link_event_entity(&mut db, &link).is_err());
-            assert!(record_commitment(&mut db, &claim).is_err());
+            assert!(link_entities(&db, &edge).is_err());
+            assert!(link_event_entity(&db, &link).is_err());
+            assert!(record_commitment(&db, &claim).is_err());
         }
         claim.statement = "Do it".into();
         claim.direction = Some("unknown".into());
-        assert!(record_commitment(&mut db, &claim).is_err());
+        assert!(record_commitment(&db, &claim).is_err());
         link.role = None;
         link.event_id = 999;
-        assert!(link_event_entity(&mut db, &link).is_err());
+        assert!(link_event_entity(&db, &link).is_err());
         Ok(())
     }
 
@@ -844,7 +844,7 @@ mod tests {
         );
         assert_eq!(summary.event_links_created, links.len());
         link_event_entity(
-            &mut db,
+            &db,
             &EventEntityLink {
                 event_id: 1,
                 entity_id: sam,

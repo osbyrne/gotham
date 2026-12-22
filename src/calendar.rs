@@ -45,6 +45,65 @@ pub enum Request {
     ImportSleep { entries: Vec<SleepImportEntry> },
 }
 
+pub(crate) fn insert_entry(db: &Connection, entry: EntryInput) -> Result<i64> {
+    ensure!(entry.id.is_none(), "Expected a new calendar entry");
+    save_entry(db, entry)
+}
+
+fn save_entry(db: &Connection, entry: EntryInput) -> Result<i64> {
+    let title = entry.title.trim();
+    ensure!((1..=300).contains(&title.chars().count()), "Invalid title");
+    let notes = entry.notes.unwrap_or_default();
+    ensure!(notes.len() <= 12000, "Notes too long");
+    ensure!(
+        entry.end_ts > entry.start_ts && entry.end_ts.saturating_sub(entry.start_ts) <= 7 * 86400,
+        "Invalid time range"
+    );
+    ensure!(
+        CATEGORIES.contains(&entry.category.as_str()),
+        "Invalid category"
+    );
+    let project = entry
+        .project
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    let id = if let Some(id) = entry.id {
+        let updated = db.execute(
+            "UPDATE calendar_entry
+                     SET start_ts=?1, end_ts=?2, category=?3, title=?4, project=?5, notes=?6
+                     WHERE id=?7",
+            params![
+                entry.start_ts,
+                entry.end_ts,
+                entry.category,
+                title,
+                project,
+                notes,
+                id
+            ],
+        )?;
+        ensure!(updated == 1, "Unknown calendar entry");
+        id
+    } else {
+        db.execute(
+            "INSERT INTO calendar_entry(start_ts, end_ts, category, title, project, notes, source)
+                     VALUES(?1, ?2, ?3, ?4, ?5, ?6, 'manual')",
+            params![
+                entry.start_ts,
+                entry.end_ts,
+                entry.category,
+                title,
+                project,
+                notes
+            ],
+        )?;
+        db.last_insert_rowid()
+    };
+    Ok(id)
+}
+
 pub fn handle(db: &mut Connection, request: Request) -> Result<Value> {
     match request {
         Request::Read { start, end } => {
@@ -79,59 +138,7 @@ pub fn handle(db: &mut Connection, request: Request) -> Result<Value> {
                 "active_focus": active_focus,
             }))
         }
-        Request::Save { entry } => {
-            let title = entry.title.trim();
-            ensure!((1..=300).contains(&title.chars().count()), "Invalid title");
-            let notes = entry.notes.unwrap_or_default();
-            ensure!(notes.len() <= 12000, "Notes too long");
-            ensure!(
-                entry.end_ts > entry.start_ts && entry.end_ts - entry.start_ts <= 7 * 86400,
-                "Invalid time range"
-            );
-            ensure!(
-                CATEGORIES.contains(&entry.category.as_str()),
-                "Invalid category"
-            );
-            let project = entry
-                .project
-                .as_deref()
-                .map(str::trim)
-                .filter(|s| !s.is_empty());
-
-            let id = if let Some(id) = entry.id {
-                let updated = db.execute(
-                    "UPDATE calendar_entry
-                     SET start_ts=?1, end_ts=?2, category=?3, title=?4, project=?5, notes=?6
-                     WHERE id=?7",
-                    params![
-                        entry.start_ts,
-                        entry.end_ts,
-                        entry.category,
-                        title,
-                        project,
-                        notes,
-                        id
-                    ],
-                )?;
-                ensure!(updated == 1, "Unknown calendar entry");
-                id
-            } else {
-                db.execute(
-                    "INSERT INTO calendar_entry(start_ts, end_ts, category, title, project, notes, source)
-                     VALUES(?1, ?2, ?3, ?4, ?5, ?6, 'manual')",
-                    params![
-                        entry.start_ts,
-                        entry.end_ts,
-                        entry.category,
-                        title,
-                        project,
-                        notes
-                    ],
-                )?;
-                db.last_insert_rowid()
-            };
-            Ok(json!({ "id": id }))
-        }
+        Request::Save { entry } => Ok(json!({ "id": save_entry(db, entry)? })),
         Request::Delete { id } => {
             let deleted = db.execute("DELETE FROM calendar_entry WHERE id=?", [id])?;
             ensure!(deleted == 1, "Unknown calendar entry");
@@ -323,7 +330,8 @@ mod tests {
         });
         assert!(run(&mut db, invalid_batch).is_err());
         assert_eq!(
-            db.query_row("SELECT count(*) FROM calendar_entry", [], |r| r.get::<_, i64>(0))?,
+            db.query_row("SELECT count(*) FROM calendar_entry", [], |r| r
+                .get::<_, i64>(0))?,
             0
         );
 

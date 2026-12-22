@@ -161,6 +161,34 @@ pub fn open(path: &Path) -> Result<Connection> {
         )?;
         tx.commit()?;
     }
+    if version < 6 {
+        let tx = db.transaction()?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS decision_action (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                action_type TEXT NOT NULL CHECK(length(trim(action_type)) BETWEEN 1 AND 80),
+                args_json TEXT NOT NULL DEFAULT '{}',
+                rationale TEXT NOT NULL CHECK(length(trim(rationale)) BETWEEN 1 AND 2000),
+                evidence_event_ids_json TEXT NOT NULL DEFAULT '[]',
+                policy_version TEXT NOT NULL DEFAULT 'v1' CHECK(length(trim(policy_version)) BETWEEN 1 AND 64),
+                actor TEXT NOT NULL DEFAULT 'agent' CHECK(length(trim(actor)) BETWEEN 1 AND 64),
+                autonomy_tier INTEGER NOT NULL CHECK(autonomy_tier IN (0, 1, 2)),
+                status TEXT NOT NULL CHECK(status IN (
+                    'proposed', 'approved', 'executed', 'rejected', 'undone', 'failed'
+                )),
+                result_json TEXT,
+                undo_json TEXT,
+                feedback TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+                decided_at INTEGER,
+                executed_at INTEGER
+            ) STRICT;
+            CREATE INDEX IF NOT EXISTS decision_status_created ON decision_action(status, created_at DESC, id DESC);
+            CREATE INDEX IF NOT EXISTS decision_action_type ON decision_action(action_type, policy_version);
+            PRAGMA user_version=6;",
+        )?;
+        tx.commit()?;
+    }
     Ok(db)
 }
 

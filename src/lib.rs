@@ -7,6 +7,7 @@ pub mod analysis;
 pub mod bucket;
 pub mod calendar;
 pub mod cli;
+pub mod decision;
 pub mod health;
 pub mod library;
 pub mod mcp;
@@ -114,15 +115,15 @@ impl Workspace {
     }
 
     pub fn link_entities(&self, input: &ontology::EdgeInput) -> anyhow::Result<i64> {
-        ontology::link_entities(&mut store::open(&self.db)?, input)
+        ontology::link_entities(&store::open(&self.db)?, input)
     }
 
     pub fn link_event_entity(&self, input: &ontology::EventEntityLink) -> anyhow::Result<()> {
-        ontology::link_event_entity(&mut store::open(&self.db)?, input)
+        ontology::link_event_entity(&store::open(&self.db)?, input)
     }
 
     pub fn record_commitment(&self, input: &ontology::CommitmentInput) -> anyhow::Result<i64> {
-        ontology::record_commitment(&mut store::open(&self.db)?, input)
+        ontology::record_commitment(&store::open(&self.db)?, input)
     }
 
     pub fn update_commitment_status(
@@ -131,7 +132,7 @@ impl Workspace {
         status: &str,
         notes: Option<&str>,
     ) -> anyhow::Result<serde_json::Value> {
-        ontology::update_commitment_status(&mut store::open(&self.db)?, id, status, notes)
+        ontology::update_commitment_status(&store::open(&self.db)?, id, status, notes)
     }
 
     pub fn list_commitments(
@@ -141,6 +142,49 @@ impl Workspace {
         limit: i64,
     ) -> anyhow::Result<Vec<serde_json::Value>> {
         ontology::list_commitments(&store::open(&self.db)?, status, entity_id, limit)
+    }
+
+    pub fn propose_decision(
+        &self,
+        input: &decision::DecisionInput,
+    ) -> anyhow::Result<serde_json::Value> {
+        decision::propose_or_execute(&mut store::open(&self.db)?, input)
+    }
+
+    pub fn approve_decision(
+        &self,
+        id: i64,
+        feedback: Option<&str>,
+    ) -> anyhow::Result<serde_json::Value> {
+        decision::approve(&mut store::open(&self.db)?, id, feedback)
+    }
+
+    pub fn reject_decision(
+        &self,
+        id: i64,
+        feedback: Option<&str>,
+    ) -> anyhow::Result<serde_json::Value> {
+        decision::reject(&mut store::open(&self.db)?, id, feedback)
+    }
+
+    pub fn undo_decision(
+        &self,
+        id: i64,
+        feedback: Option<&str>,
+    ) -> anyhow::Result<serde_json::Value> {
+        decision::undo(&mut store::open(&self.db)?, id, feedback)
+    }
+
+    pub fn list_decisions(
+        &self,
+        status: Option<&str>,
+        limit: i64,
+    ) -> anyhow::Result<Vec<serde_json::Value>> {
+        decision::list_decisions(&store::open(&self.db)?, status, limit)
+    }
+
+    pub fn decision_stats(&self) -> anyhow::Result<serde_json::Value> {
+        decision::policy_stats(&store::open(&self.db)?)
     }
 
     pub fn bootstrap_ontology(&self) -> anyhow::Result<ontology::BootstrapSummary> {
