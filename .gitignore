@@ -10,6 +10,7 @@
 /browser-dist-dev/
 /.wxt/
 /.output/
+/assets/3d/
 /mobile/node_modules/
 /mobile/.nitro/
 /mobile/android/.gradle/

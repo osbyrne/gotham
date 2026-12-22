@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24">
+  <!-- Crisp monochrome macOS template eye icon (18pt @2x = 36x36) -->
+  <path
+    fill="none"
+    stroke="#000"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    d="M2.2 12C4.5 7.4 8 5.2 12 5.2S19.5 7.4 21.8 12C19.5 16.6 16 18.8 12 18.8S4.5 16.6 2.2 12Z"
+  />
+  <!-- Solid iris/pupil with crisp upper-left catchlight cutout matching the 3D logo -->
+  <path
+    fill="#000"
+    fill-rule="evenodd"
+    d="M12 7.8a4.2 4.2 0 1 0 0 8.4a4.2 4.2 0 1 0 0-8.4ZM10.45 9.85a1.05 1.05 0 1 0 0 2.1a1.05 1.05 0 1 0 0-2.1Z"
+  />
+</svg>

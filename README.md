@@ -26,7 +26,7 @@ The Rust server binds to IPv4 loopback only. Tasks, answers, project outcomes an
 
 Packaging the Mac app requires Xcode 26 or newer. On macOS 26 or newer, open the packaged app once, then use Edit Controls in Control Center to add Gotham. The control uses the system hourglass symbol. The menu bar uses a monochrome outline that adapts to its background.
 
-Edit [the hourglass SVG](web/public/gotham.svg) and run `sh scripts/icons.sh` to regenerate the app, menu bar and browser extension icons. Rebuild the desktop and extension packages after regenerating them.
+Edit [the eye icon source](assets/icon-source.png) or [the menu bar SVG](assets/menu.svg) and run `sh scripts/icons.sh` to regenerate the app, menu bar, website tab and browser extension icons. Rebuild the desktop and extension packages after regenerating them.
 
 Run `bun run check`, `cargo test --workspace --locked` and `cargo clippy --workspace --locked --all-targets -- -D warnings`. For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run dev`. The app uses Arial and bundles a subset of [Lucide](web/public/lucide-LICENSE) locally.
 
