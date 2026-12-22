@@ -4,7 +4,6 @@ import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "..");
 const DIST_DIR = join(ROOT, "dist");
-const JOURNAL_DIR = join(ROOT, ".output/journal");
 const OUT_DIR = join(ROOT, "landing/public/screenshots");
 
 function findChrome(): string {
@@ -618,19 +617,6 @@ async function main() {
     },
   });
 
-  // Serve built Journal PWA
-  const journalServer = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    async fetch(req) {
-      const url = new URL(req.url);
-      const rel = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
-      const file = Bun.file(join(JOURNAL_DIR, rel));
-      if (await file.exists()) return new Response(file);
-      return new Response("Not found", { status: 404 });
-    },
-  });
-
   const chromePath = findChrome();
   const debugPort = 9222 + Math.floor(Math.random() * 500);
   const chrome = Bun.spawn(
@@ -741,126 +727,10 @@ async function main() {
       });
     }
 
-    // 2. Capture Journal PWA (mobile viewport 390x844)
-    await cdp.send("Emulation.setDeviceMetricsOverride", {
-      width: 390,
-      height: 844,
-      deviceScaleFactor: 2,
-      mobile: true,
-    });
-    await cdp.send("Page.navigate", { url: journalServer.url.href });
-    await wait(700);
-
-    // Seed realistic offline entries into IndexedDB and reload
-    await evalJs(`
-      (async () => {
-        function makePhotoDataUrl(bg, accent, garnish) {
-          const canvas = document.createElement('canvas');
-          canvas.width = 240;
-          canvas.height = 240;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = bg;
-          ctx.fillRect(0, 0, 240, 240);
-          ctx.fillStyle = '#faf9f6';
-          ctx.beginPath();
-          ctx.arc(120, 120, 82, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = accent;
-          ctx.beginPath();
-          ctx.ellipse(106, 118, 42, 28, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = garnish;
-          ctx.beginPath();
-          ctx.arc(148, 134, 24, 0, Math.PI * 2);
-          ctx.fill();
-          return canvas.toDataURL('image/jpeg', 0.9);
-        }
-
-        const photo1 = makePhotoDataUrl('#f3ede2', '#e07a5f', '#6a994e');
-        const photo2 = makePhotoDataUrl('#f5f1e8', '#d4a373', '#f4d35e');
-
-        const now = new Date();
-        const at = (h, m) =>
-          new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0).getTime();
-
-        const db = await new Promise((resolve, reject) => {
-          const req = indexedDB.open('gotham-journal', 2);
-          req.onupgradeneeded = (e) => {
-            const store = e.oldVersion === 0
-              ? req.result.createObjectStore('entries', { keyPath: 'id' })
-              : req.transaction.objectStore('entries');
-            if (!store.indexNames.contains('timeline')) {
-              store.createIndex('timeline', ['start', 'id']);
-            }
-          };
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => reject(req.error);
-        });
-
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction('entries', 'readwrite');
-          const store = tx.objectStore('entries');
-          store.clear();
-          store.put({
-            id: 'demo-meal-2',
-            kind: 'Meal',
-            note: 'Seared salmon, quinoa & avocado bowl',
-            start: at(12, 42),
-            end: null,
-            photo: photo1,
-            synced: true,
-          });
-          store.put({
-            id: 'demo-act-1',
-            kind: 'Activity',
-            note: '5.4 km morning run along the river',
-            start: at(7, 15),
-            end: at(7, 50),
-            photo: '',
-            synced: false,
-          });
-          store.put({
-            id: 'demo-meal-1',
-            kind: 'Meal',
-            note: 'Soft-boiled eggs, sourdough & berries',
-            start: at(8, 5),
-            end: null,
-            photo: photo2,
-            synced: true,
-          });
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => reject(tx.error);
-        });
-      })()
-    `);
-    await cdp.send("Page.reload");
-    await wait(700);
-
-    // Fill a subtle preview draft note so the form looks alive too
-    await evalJs(`
-      (() => {
-        const note = document.getElementById('note');
-        if (note) note.value = 'Matcha latte & roasted almonds';
-      })()
-    `);
-    await wait(250);
-
-    await capturePage(cdp, join(OUT_DIR, "journal-light.png"), {
-      width: 390,
-      height: 844,
-      dark: false,
-    });
-    await capturePage(cdp, join(OUT_DIR, "journal-dark.png"), {
-      width: 390,
-      height: 844,
-      dark: true,
-    });
-
     cdp.close();
   } finally {
     chrome.kill();
     appServer.stop(true);
-    journalServer.stop(true);
   }
 }
 

@@ -10,9 +10,7 @@
   },
   "include": [
     "web/**/*.ts",
-    "pwa/**/*.ts",
     "landing/**/*.ts",
-    "vite.pwa.ts",
     "vite.landing.ts",
     "alchemy.run.ts",
     "scripts/landing.ts",
