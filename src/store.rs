@@ -142,6 +142,25 @@ pub fn open(path: &Path) -> Result<Connection> {
         )?;
         tx.commit()?;
     }
+    if version < 5 {
+        let tx = db.transaction()?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS analysis_report (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind TEXT NOT NULL CHECK(length(trim(kind)) BETWEEN 1 AND 64),
+                period_start INTEGER NOT NULL,
+                period_end INTEGER NOT NULL CHECK(period_end >= period_start),
+                title TEXT NOT NULL CHECK(length(trim(title)) BETWEEN 1 AND 300),
+                summary_md TEXT NOT NULL,
+                metrics_json TEXT NOT NULL DEFAULT '{}',
+                model TEXT NOT NULL DEFAULT 'local',
+                created_at INTEGER NOT NULL DEFAULT (unixepoch())
+            ) STRICT;
+            CREATE INDEX IF NOT EXISTS analysis_report_created ON analysis_report(created_at DESC, id DESC);
+            PRAGMA user_version=5;",
+        )?;
+        tx.commit()?;
+    }
     Ok(db)
 }
 

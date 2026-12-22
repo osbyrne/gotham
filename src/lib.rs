@@ -3,10 +3,13 @@ pub mod browser;
 #[cfg(feature = "server")]
 pub mod vision;
 
+pub mod analysis;
 pub mod bucket;
 pub mod calendar;
+pub mod cli;
 pub mod health;
 pub mod library;
+pub mod mcp;
 pub mod ontology;
 pub mod store;
 use std::path::PathBuf;
@@ -52,6 +55,22 @@ impl Workspace {
         bucket::sync_source(self, source)
     }
 
+    pub fn generate_brief(
+        &self,
+        period_days: i64,
+        persist: bool,
+    ) -> anyhow::Result<serde_json::Value> {
+        analysis::generate_brief(&mut store::open(&self.db)?, period_days, persist)
+    }
+
+    pub fn list_reports(&self, limit: i64) -> anyhow::Result<Vec<serde_json::Value>> {
+        analysis::list_reports(&store::open(&self.db)?, limit)
+    }
+
+    pub fn query_readonly_sql(&self, sql: &str, limit: i64) -> anyhow::Result<serde_json::Value> {
+        analysis::run_readonly_sql(&self.db, sql, limit)
+    }
+
     pub fn bucket_stats(&self) -> anyhow::Result<serde_json::Value> {
         bucket::stats(&store::open(&self.db)?)
     }
@@ -64,7 +83,7 @@ impl Workspace {
     }
 
     pub fn ingest_bucket_event(&self, input: &bucket::EventInput) -> anyhow::Result<i64> {
-        bucket::ingest_event(&mut store::open(&self.db)?, input)
+        bucket::ingest_event(&store::open(&self.db)?, input)
     }
 
     pub fn bucket_timeline(
@@ -184,4 +203,13 @@ impl Workspace {
         store::open(&db)?;
         Ok(Self { home, db })
     }
+}
+
+#[cfg(test)]
+fn test_workspace() -> anyhow::Result<Workspace> {
+    let home = std::env::temp_dir().join(format!("gotham-test-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir(&home)?;
+    let db = home.join("gotham.sqlite");
+    store::open(&db)?;
+    Ok(Workspace { home, db })
 }

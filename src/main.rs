@@ -97,8 +97,17 @@ async fn meal_photo_api(
     Ok((headers, Body::from(bytes)).into_response())
 }
 
+fn main() -> anyhow::Result<()> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.is_empty() || args == ["serve"] {
+        serve()
+    } else {
+        gotham::cli::run(args)
+    }
+}
+
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn serve() -> anyhow::Result<()> {
     let workspace = Workspace::open()?;
     let port = std::env::var("GOTHAM_PORT")
         .unwrap_or_else(|_| "4781".into())

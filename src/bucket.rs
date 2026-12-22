@@ -9,7 +9,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -92,7 +92,7 @@ fn write_event(db: &Connection, input: &EventInput, skip_unchanged: bool) -> Res
     Ok(statement.query_row(args, |row| row.get(0)).optional()?)
 }
 
-pub fn ingest_event(db: &mut Connection, input: &EventInput) -> Result<i64> {
+pub fn ingest_event(db: &Connection, input: &EventInput) -> Result<i64> {
     write_event(db, input, false)?.context("Event was not written")
 }
 
@@ -552,10 +552,10 @@ mod tests {
 
     #[test]
     fn upsert_preserves_identity_and_fts_tracks_edits_and_deletes() -> Result<()> {
-        let mut db = store::open(Path::new(":memory:"))?;
+        let db = store::open(Path::new(":memory:"))?;
         let mut input = event("journal", 12);
         input.external_id = Some("shared".into());
-        let id = ingest_event(&mut db, &input)?;
+        let id = ingest_event(&db, &input)?;
         assert_eq!(
             search_events(&db, &query("cafe first-draft"))?[0]["payload"],
             input.payload
@@ -565,7 +565,7 @@ mod tests {
         input.body = "follow-up".into();
         input.occurred_at = 15;
         input.payload = json!(false);
-        assert_eq!(ingest_event(&mut db, &input)?, id);
+        assert_eq!(ingest_event(&db, &input)?, id);
         assert!(search_events(&db, &query("draft"))?.is_empty());
         let hits = search_events(&db, &query("journal decision \"approved\" follow-up"))?;
         assert_eq!(hits.len(), 1);
@@ -584,7 +584,7 @@ mod tests {
             search_events(&db, &query(term))?;
         }
         input.source = "another".into();
-        assert_ne!(ingest_event(&mut db, &input)?, id);
+        assert_ne!(ingest_event(&db, &input)?, id);
         db.execute("DELETE FROM event WHERE id=?", [id])?;
         assert_eq!(search_events(&db, &query("approved"))?.len(), 1);
         db.execute(
@@ -598,15 +598,12 @@ mod tests {
     fn anonymous_events_append_and_invalid_batches_roll_back() -> Result<()> {
         let mut db = store::open(Path::new(":memory:"))?;
         let input = event("journal", 10);
-        assert_ne!(
-            ingest_event(&mut db, &input)?,
-            ingest_event(&mut db, &input)?
-        );
+        assert_ne!(ingest_event(&db, &input)?, ingest_event(&db, &input)?);
         for invalid in [" \t".to_owned(), "x".repeat(65)] {
             let mut item = event("journal", 11);
             item.kind = invalid.clone();
             assert!(ingest_batch(&mut db, &[input.clone(), item]).is_err());
-            assert!(ingest_event(&mut db, &event(&invalid, 11)).is_err());
+            assert!(ingest_event(&db, &event(&invalid, 11)).is_err());
         }
         assert_eq!(stats(&db)?["total"], 2);
         Ok(())
