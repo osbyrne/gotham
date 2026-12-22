@@ -7,6 +7,7 @@ pub mod bucket;
 pub mod calendar;
 pub mod health;
 pub mod library;
+pub mod ontology;
 pub mod store;
 use std::path::PathBuf;
 
@@ -74,6 +75,57 @@ impl Workspace {
         limit: i64,
     ) -> anyhow::Result<Vec<serde_json::Value>> {
         bucket::timeline(&store::open(&self.db)?, start_ts, end_ts, sources, limit)
+    }
+
+    pub fn upsert_entity(&self, input: &ontology::EntityInput) -> anyhow::Result<i64> {
+        ontology::upsert_entity(&mut store::open(&self.db)?, input)
+    }
+
+    pub fn list_entities(
+        &self,
+        kind: Option<&str>,
+        query: Option<&str>,
+        limit: i64,
+    ) -> anyhow::Result<Vec<serde_json::Value>> {
+        ontology::list_entities(&store::open(&self.db)?, kind, query, limit)
+    }
+
+    pub fn get_entity(&self, id_or_name: &str) -> anyhow::Result<Option<serde_json::Value>> {
+        ontology::get_entity(&store::open(&self.db)?, id_or_name)
+    }
+
+    pub fn link_entities(&self, input: &ontology::EdgeInput) -> anyhow::Result<i64> {
+        ontology::link_entities(&mut store::open(&self.db)?, input)
+    }
+
+    pub fn link_event_entity(&self, input: &ontology::EventEntityLink) -> anyhow::Result<()> {
+        ontology::link_event_entity(&mut store::open(&self.db)?, input)
+    }
+
+    pub fn record_commitment(&self, input: &ontology::CommitmentInput) -> anyhow::Result<i64> {
+        ontology::record_commitment(&mut store::open(&self.db)?, input)
+    }
+
+    pub fn update_commitment_status(
+        &self,
+        id: i64,
+        status: &str,
+        notes: Option<&str>,
+    ) -> anyhow::Result<serde_json::Value> {
+        ontology::update_commitment_status(&mut store::open(&self.db)?, id, status, notes)
+    }
+
+    pub fn list_commitments(
+        &self,
+        status: Option<&str>,
+        entity_id: Option<i64>,
+        limit: i64,
+    ) -> anyhow::Result<Vec<serde_json::Value>> {
+        ontology::list_commitments(&store::open(&self.db)?, status, entity_id, limit)
+    }
+
+    pub fn bootstrap_ontology(&self) -> anyhow::Result<ontology::BootstrapSummary> {
+        ontology::bootstrap_from_bucket(&mut store::open(&self.db)?)
     }
 
     pub fn clear_activity_history(&self) -> anyhow::Result<()> {

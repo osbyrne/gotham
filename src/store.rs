@@ -86,6 +86,62 @@ pub fn open(path: &Path) -> Result<Connection> {
         )?;
         tx.commit()?;
     }
+    if version < 4 {
+        let tx = db.transaction()?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS entity (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind TEXT NOT NULL CHECK(kind IN (
+                    'person', 'project', 'organization', 'topic', 'place', 'account', 'tool', 'other'
+                )),
+                name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 200),
+                canonical_key TEXT NOT NULL UNIQUE,
+                aliases_json TEXT NOT NULL DEFAULT '[]',
+                summary TEXT NOT NULL DEFAULT '',
+                metadata_json TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+                updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+            ) STRICT;
+            CREATE INDEX IF NOT EXISTS entity_kind_name ON entity(kind, name);
+            CREATE TABLE IF NOT EXISTS entity_edge (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                from_entity_id INTEGER NOT NULL REFERENCES entity(id) ON DELETE CASCADE,
+                to_entity_id INTEGER NOT NULL REFERENCES entity(id) ON DELETE CASCADE,
+                relation TEXT NOT NULL CHECK(length(trim(relation)) BETWEEN 1 AND 80),
+                confidence REAL NOT NULL DEFAULT 1.0 CHECK(confidence BETWEEN 0.0 AND 1.0),
+                evidence_event_id INTEGER REFERENCES event(id) ON DELETE SET NULL,
+                notes TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+                UNIQUE(from_entity_id, to_entity_id, relation)
+            ) STRICT;
+            CREATE INDEX IF NOT EXISTS entity_edge_to ON entity_edge(to_entity_id);
+            CREATE TABLE IF NOT EXISTS event_entity (
+                event_id INTEGER NOT NULL REFERENCES event(id) ON DELETE CASCADE,
+                entity_id INTEGER NOT NULL REFERENCES entity(id) ON DELETE CASCADE,
+                role TEXT NOT NULL DEFAULT 'mentions' CHECK(length(trim(role)) BETWEEN 1 AND 64),
+                confidence REAL NOT NULL DEFAULT 1.0 CHECK(confidence BETWEEN 0.0 AND 1.0),
+                PRIMARY KEY (event_id, entity_id, role)
+            ) STRICT;
+            CREATE INDEX IF NOT EXISTS event_entity_by_entity ON event_entity(entity_id, event_id DESC);
+            CREATE TABLE IF NOT EXISTS commitment (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                statement TEXT NOT NULL CHECK(length(trim(statement)) BETWEEN 1 AND 600),
+                direction TEXT NOT NULL DEFAULT 'outbound' CHECK(direction IN ('outbound', 'inbound', 'mutual')),
+                counterparty_entity_id INTEGER REFERENCES entity(id) ON DELETE SET NULL,
+                project_entity_id INTEGER REFERENCES entity(id) ON DELETE SET NULL,
+                due_at INTEGER,
+                status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'done', 'cancelled', 'expired')),
+                confidence REAL NOT NULL DEFAULT 1.0 CHECK(confidence BETWEEN 0.0 AND 1.0),
+                source_event_id INTEGER REFERENCES event(id) ON DELETE SET NULL,
+                notes TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+                updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+            ) STRICT;
+            CREATE INDEX IF NOT EXISTS commitment_status_due ON commitment(status, due_at);
+            PRAGMA user_version=4;",
+        )?;
+        tx.commit()?;
+    }
     Ok(db)
 }
 

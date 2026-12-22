@@ -123,7 +123,11 @@ pub fn ingest_jsonl(db: &mut Connection, reader: impl BufRead) -> Result<usize> 
     Ok(count)
 }
 
-fn event_rows(db: &Connection, sql: &str, args: impl rusqlite::Params) -> Result<Vec<Value>> {
+pub(crate) fn event_rows(
+    db: &Connection,
+    sql: &str,
+    args: impl rusqlite::Params,
+) -> Result<Vec<Value>> {
     let mut events = store::rows(db, sql, args)?;
     for item in &mut events {
         let encoded = item
