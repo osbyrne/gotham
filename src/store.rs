@@ -10,7 +10,7 @@ pub fn open(path: &Path) -> Result<Connection> {
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if version == 0 {
         let tx = db.transaction()?;
-        tx.execute_batch(include_str!("../experiments/manager/metrics.sql"))?;
+        tx.execute_batch(include_str!("metrics.sql"))?;
         tx.execute_batch(include_str!("schema.sql"))?;
         tx.commit()?;
     }

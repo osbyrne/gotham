@@ -61,20 +61,6 @@ The desktop recorder uses a separate owner-only SQLite file at `~/.gotham/activi
 
 Run `bun test web` for the daily time calculations in addition to the checks above.
 
-## Journal PWA
-
-Run `bun run pwa` from the repository root and open <http://127.0.0.1:4178/>. Run `bun install --frozen-lockfile` once first. The command builds the journal with Vite, Effect UI and StyleX, then serves it using Bun. Run `bun run pwa:build` after source changes and refresh the page. No Android SDK is required. Open it online once to cache the interface, then test offline by stopping the server and reloading the same address.
-
-For Android over USB, enable USB debugging, connect the phone and run `bun run pwa:usb` while the server is running. This uses only Android platform-tools. Approve the phone’s debugging prompt if needed, then open `http://127.0.0.1:4178/` on the phone. Use **Install** or the browser’s install menu. After the first online load the journal works disconnected. Reconnect for sync. Remove the forwarding rule with `adb reverse --remove tcp:4178`.
-
-Use **Backup and restore** to transfer entries between browsers or origins. The JSON file contains unencrypted photos and notes. Restore skips IDs already present. Open a history thumbnail for a full photo.
-
-- **Meal** saves a camera or library photo, description and editable local time. Photos are resized to at most 1600 pixels on the longest side and stored as JPEG.
-- **Activity and sleep** accept start and end times. Leave the end blank and tap **Stop** later, even after reopening the app. These are manual intervals. The browser does no background sensing or microphone recording.
-- **Sync** sends unsent meals and completed sleep sessions to the local Gotham mobile API on port 4784 (override with `GOTHAM_MOBILE_PORT`). Start Gotham first and enter the key from `~/.gotham/mobile.key` or the configured data directory. The key is used for this sync only. Gotham may analyze photos using its configured vision provider. Activities stay local. Deletion affects only the local copy.
-
-Entries live in IndexedDB for this browser and origin. Clearing site data removes them. Sync is upload-only. For phone installation, serve this dedicated origin through a trusted private HTTPS reverse proxy to the loopback server and open it in the phone browser. Install from the browser menu or use Add to Home Screen. Avoid public exposure. The loopback URL on a phone points to the phone itself.
-
 ## Android app (NitroUI)
 
 The Android app lives in `mobile/` and is built with NitroUI (`0.6.1`) and local Kotlin Nitro modules under `mobile/Modules/GothamNative/`.
@@ -142,7 +128,7 @@ Collect broadly within each connected source, with separate controls for local i
 
 ## How Gotham learns
 
-The central question is whether choosing work gets easier while active projects keep moving. A fast choice that neglects a project is a reason to investigate. The [experiment](experiments/manager) tracks three kinds of evidence.
+The central question is whether choosing work gets easier while active projects keep moving. A fast choice that neglects a project is a reason to investigate. The [metrics schema](src/metrics.sql) tracks three kinds of evidence.
 
 | Question | Measure | Interpretation |
 | --- | --- | --- |
@@ -155,15 +141,3 @@ Keep feedback lightweight. An optional “Was this useful?” and a reason when 
 In this trial, the same problem reported on two separate days within a week under one policy version produces a candidate experiment. Pick one to try. Record the change under a new version, compare the next review with the prior week and decide whether to keep, revise or undo it. Small samples and different workloads limit what a comparison can establish. Gotham should never rewrite its own objectives or expand its permissions based on a score.
 
 For example, after repeated timing complaints, bundle nonurgent prompts into the next check-in. Look for fewer timing complaints without missing promises. Before testing this live, add a record of due and met commitments, notification delivery and policy changes. The current experiment proposes changes only.
-
-## Run the experiment
-
-From the repository root with a recent SQLite shell, run
-
-```sh
-cd experiments/manager
-sqlite3 :memory: < demo.sql
-sqlite3 :memory: < test.sql
-```
-
-Both commands use fictional records in memory. They do not connect to accounts, write a persistent database or start background services. The SQL can be evaluated independently of the eventual Rust core and mobile interface.

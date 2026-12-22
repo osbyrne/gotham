@@ -135,7 +135,7 @@ fn migrates_v1_database_and_logs_focus_sessions() -> Result<()> {
     {
         let db = Connection::open(&db_path)?;
         db.execute_batch("PRAGMA foreign_keys=ON;")?;
-        db.execute_batch(include_str!("../../experiments/manager/metrics.sql"))?;
+        db.execute_batch(include_str!("../metrics.sql"))?;
         db.execute_batch(include_str!("../schema.sql"))?;
         assert_eq!(
             db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))?,
