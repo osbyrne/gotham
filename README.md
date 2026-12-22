@@ -17,6 +17,7 @@ For browser access, run `bun run start` and open [Gotham](http://127.0.0.1:4781)
 The Rust server binds to IPv4 loopback only. Tasks, answers, project outcomes and ratings live in `~/.gotham/gotham.sqlite` by default. Keep that folder private. It is an ordinary SQLite database. This prototype has no login or remote access and should stay on loopback. Opening the Mac app at login is optional.
 
 - **Today** starts with four editable suggestions. Set your available time to reorder the queue. An active focus stays first. Due and priority work outrank time fit. Within a tier, personal inputs precede starter suggestions, stalled projects get a boost, and less recently completed projects win ties. Focus time shows the current session. Tomorrow hides a task until the next local day.
+- **Inbox** surfaces pending Tier 2 agent proposals for one-click approval or rejection, recent automated decisions with one-click undo, bucket sync and brief generation, open commitments, and full-text search across every synced source.
 - **Tasks** lets you add, search, complete and restore work. Select “This needs a decision” to record an answer and its reasoning at completion. Search those answers under Decisions. The Google Tasks importer accepts JSON with an `items` array of tasks or lists containing tasks, or a top-level array. It copies open tasks into one selected project with a 30-minute estimate. Existing IDs are skipped. There is no live Google connection or write-back.
 - **Calendar** maps out daily and weekly activity on a color-coded 24-hour timeline, combining Gotham focus sessions, Chrome extension samples, Mac desktop capture (when enabled) and manual logs. Any unaccounted elapsed time is marked Unknown and can be logged in one click, and sleep intervals can be logged manually or imported from JSON.
 - **Projects** lets you pause work and record an outcome for the current Monday–Sunday week. Advanced and reached outcomes require evidence. A task completion alone does not count as a verified outcome.
@@ -28,6 +29,44 @@ Packaging the Mac app requires Xcode 26 or newer. On macOS 26 or newer, open the
 Edit [the hourglass SVG](web/public/gotham.svg) and run `sh scripts/icons.sh` to regenerate the app, menu bar and browser extension icons. Rebuild the desktop and extension packages after regenerating them.
 
 Run `bun run check`, `cargo test --workspace --locked` and `cargo clippy --workspace --locked --all-targets -- -D warnings`. For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run dev`. The app uses Arial and bundles a subset of [Lucide](web/public/lucide-LICENSE) locally.
+
+## Personal intelligence (Bucket, Ontology, MCP, Decisions)
+
+Gotham consolidates data across sources into a single SQLite bucket (`~/.gotham/gotham.sqlite`) with full-text search (FTS5), an ontology graph, local analysis briefs, a CLI, a local MCP stdio server, and a tiered decision engine.
+
+### Unified bucket and connectors
+- `event` and `event_fts` store append-only or idempotent (`(source, external_id)`) records from tasks, calendar entries, Chrome hourly summaries, health (sleep and meals), Mac activity (`activity.sqlite`), local Git repos, coding agent sessions (T3 Code, Codex, OpenCode, Claude Code), optional GitHub repos, and arbitrary JSONL streams.
+- Automatic 30-day pruning is disabled so long-horizon analysis works; manual clear commands still erase history when requested.
+
+### Ontology layer
+- `entity`, `entity_edge`, `event_entity`, and `commitment` connect people, projects, tools, organizations, places, accounts, and promises to underlying events.
+- Running sync also bootstraps entities and event links deterministically from your bucket (pass `--no-ontology` to skip).
+
+### CLI and local MCP server
+Run subcommands directly through the `gotham` binary (running with no arguments or `serve` starts the local Axum HTTP server as before):
+
+```sh
+cargo run --locked -- sync                 # sync all local sources + bootstrap ontology
+cargo run --locked -- sync github          # opt-in GitHub repo sync via gh CLI
+cargo run --locked -- stats                # bucket counts and sync state
+cargo run --locked -- search "payment"     # FTS5 search across all sources
+cargo run --locked -- timeline --days 7    # chronological event feed
+cargo run --locked -- sql "SELECT source, count(*) FROM event GROUP BY source"
+cargo run --locked -- brief --days 7 --save
+cargo run --locked -- ingest --jsonl < events.jsonl
+cargo run --locked -- entity list
+cargo run --locked -- commitment list
+cargo run --locked -- decision list
+cargo run --locked -- mcp                  # start JSON-RPC 2.0 MCP server on stdio
+```
+
+`gotham mcp` exposes 17 tools over stdio (`gotham_bucket_stats`, `gotham_search_events`, `gotham_timeline`, `gotham_ingest_event`, `gotham_sync`, `gotham_query_sql`, `gotham_list_entities`, `gotham_get_entity`, `gotham_upsert_entity`, `gotham_link_entities`, `gotham_list_commitments`, `gotham_record_commitment`, `gotham_generate_brief`, `gotham_propose_decision`, `gotham_list_decisions`, `gotham_resolve_decision`, `gotham_decision_stats`). `gotham_query_sql` executes strictly against a read-only SQLite connection (`SQLITE_OPEN_READ_ONLY` + `PRAGMA query_only = ON`).
+
+### Tiered decision and action engine
+Every AI-proposed or automated action is recorded in `decision_action` with rationale, evidence event IDs, policy version, audit trail, and enforced minimum autonomy tiers:
+- **Tier 0 (auto internal):** `upsert_entity`, `link_entities`, `link_event_entity`, `record_commitment`, `ingest_event`.
+- **Tier 1 (auto, logged, reversible via undo):** `create_task`, `defer_task`, `complete_task`, `resolve_commitment`, `log_calendar`.
+- **Tier 2 (proposal requiring explicit approval):** `delete_task`, `external_action`, or any action explicitly escalated to Tier 2. Callers can never downgrade a Tier 2 action to Tier 0 or 1.
 
 ## Chrome extension
 
