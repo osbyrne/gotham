@@ -2,28 +2,37 @@
   pkgs,
   git-hooks,
   system,
+  rust ? null,
   src ? ./..,
   includeNodeModulesHooks ? true,
 }:
 let
-  landingFiles = "^(landing/|vite\\.landing\\.ts$|alchemy\\.run\\.ts$|scripts/(landing|screenshots)\\.ts$)";
   landingTriggerFiles = "^(landing/|vite\\.landing\\.ts$|alchemy\\.run\\.ts$|scripts/(landing|screenshots)\\.ts$|package\\.json$|bun\\.lock$)";
+  jsExcludes = [
+    "^mobile/"
+    "^dist/"
+    "^browser-dist/"
+    "^browser-dist-dev/"
+    "^\\.wxt/"
+    "^\\.output/"
+  ];
 in
 git-hooks.lib.${system}.run {
   inherit src;
   hooks = {
+    nixfmt.enable = true;
+    check-merge-conflicts.enable = true;
+
     oxfmt = {
       enable = true;
-      name = "landing-oxfmt";
       package = pkgs.oxfmt;
-      files = landingFiles;
+      excludes = jsExcludes;
     };
 
     oxlint = {
       enable = true;
-      name = "landing-oxlint";
       package = pkgs.oxlint;
-      files = landingFiles;
+      excludes = jsExcludes;
       settings = {
         deny = [ "correctness" ];
       };
@@ -44,6 +53,23 @@ git-hooks.lib.${system}.run {
       description = "Run landing page unit and Effect UI SSR tests";
       entry = "${pkgs.bun}/bin/bun test landing";
       files = landingTriggerFiles;
+      pass_filenames = false;
+    };
+  }
+  // pkgs.lib.optionalAttrs (rust != null) {
+    cargo-fmt = {
+      enable = true;
+      name = "cargo fmt";
+      entry = "${rust}/bin/cargo fmt --all -- --check";
+      files = "\\.rs$";
+      pass_filenames = false;
+    };
+
+    cargo-clippy = {
+      enable = true;
+      name = "cargo clippy";
+      entry = "${rust}/bin/cargo clippy --all-targets --locked -- -D warnings";
+      files = "\\.rs$|Cargo\\.(toml|lock)$";
       pass_filenames = false;
     };
   };

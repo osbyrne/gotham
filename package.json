@@ -19,6 +19,10 @@
     "desktop": "tauri build",
     "start": "bun run build && cargo run --locked",
     "check": "tsc --noEmit",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
     "test": "cargo test --locked"
   },
   "dependencies": {
@@ -35,7 +39,6 @@
     "@types/bun": "^1.4.5",
     "@types/chrome": "^0.3.10",
     "alchemy": "2.0.0-beta.88",
-    "prettier": "^3.10.2",
     "typescript": "6",
     "vite": "8",
     "wxt": "^0.21.5"
