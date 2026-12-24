@@ -761,9 +761,12 @@ pub fn current_vision_provider_name() -> Option<&'static str> {
 }
 
 impl Workspace {
+    pub fn health_records(&self) -> Result<Value> {
+        build_health_summary(&mut store::open(&self.db)?, current_vision_provider_name())
+    }
+
     pub fn health_summary(&self) -> Result<Value> {
-        let mut db = store::open(&self.db)?;
-        let mut summary = build_health_summary(&mut db, current_vision_provider_name())?;
+        let mut summary = self.health_records()?;
         let key_path = self.data_dir().join("mobile.key");
         let key = mobile_token(self).ok();
         let active_port = ACTIVE_MOBILE_PORT.load(Ordering::Relaxed);

@@ -12,6 +12,8 @@ use axum::{
 use serde_json::Value;
 use std::sync::Arc;
 
+mod desktop;
+
 struct App {
     workspace: Workspace,
     host: String,
@@ -124,6 +126,8 @@ fn main() -> anyhow::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.is_empty() || args == ["serve"] {
         serve()
+    } else if args == ["desktop-stdio"] {
+        desktop::run()
     } else {
         gotham::cli::run(args)
     }
