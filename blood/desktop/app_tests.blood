@@ -24,7 +24,7 @@ test "a rejected save preserves the draft and a successful save reloads once" {
     assert !s.busy && s.error == "retry" && s.fields[0] == draft
     reduce(mut s, .Submit)
     receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"commitment_id\":3}}")?)
-    assert s.busy && !s.reload && s.fields[0].is_empty()
+    assert s.busy && s.reply == .Replace && s.fields[0].is_empty()
     assert s.outgoing.contains("overview")
     receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"commitments\":[]}}")?)
     assert !s.busy && s.error.is_empty()
@@ -62,4 +62,30 @@ test "all sections render both empty and populated results" {
         w.invalidate()
         let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
     }
+}
+
+test "evidence and sync replies preserve an unsaved commitment" {
+    let s = State {}
+    reduce(mut s, .Edit(0, "Review launch"))
+    reduce(mut s, .Direction(2))
+    reduce(mut s, .Evidence("[1,2]"))
+    receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"events\":[{\"id\":2}]}}")?)
+    assert rows(s.evidence, "events").len() == 1
+    reduce(mut s, .Sync("intel", "{\"op\":\"sync\"}"))
+    receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"sync\":[{\"source\":\"notes\",\"error\":\"Unavailable\"},{\"source\":\"tasks\",\"ingested\":5}]}}")?)
+    assert s.notice.contains("Unavailable") && s.notice.contains("5 events")
+    assert s.fields[0] == "Review launch" && s.direction == 2
+    assert s.busy && s.outgoing.contains("overview")
+}
+
+test "time filters validate before sending and SQL presets stay read only" {
+    let s = State { page: .Events, now: 1800000000 }
+    reduce(mut s, .Edit(3, "-20"))
+    reduce(mut s, .Submit)
+    assert !s.error.is_empty() && s.outgoing.is_empty()
+    reduce(mut s, .Edit(3, "7"))
+    reduce(mut s, .Submit)
+    let input = get(std.json.decode<std.json.Value>(s.outgoing)?, "input")
+    assert number(input, "start_ts") == 1799395200
+    for sql in PRESETS { assert sql.starts_with("SELECT ") }
 }

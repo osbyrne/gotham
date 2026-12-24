@@ -39,8 +39,15 @@ fn window(mut child: std.sys.IoChild) -> u8 needs { ui.WindowHost, std.sys.Clock
     let s = State { now: std.time.wall_ns() / 1000000000 }
     let buffer = std.bytes.Bytes.new()
     let ev = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 })
+    let dark = s.dark
     refresh(mut s)
     loop {
+        if dark != s.dark {
+            dark = s.dark
+            let _ = sh.set_theme(if dark { .Dark } else { .Light })
+            w.invalidate()
+        }
+        s.now = std.time.wall_ns() / 1000000000
         if s.busy {
             let changed = pump(mut s, mut child, mut buffer) ?? {
                 s.error = "Gotham stopped responding. Reopen the app."

@@ -8,6 +8,7 @@ fn commitments(mut v: ui.View<Msg>, p: Ink, data: std.json.Value) {
         let status = field(item, "status")
         v.col("commitment${id}", ui.Box { gap: 7.0 }) { mut v =>
             body(mut v, p, "statement", field(item, "statement"))
+            body(mut v, p, "notes", field(item, "notes"))
             v.row("actions", ui.Box { gap: 8.0, align: .Center }) { mut v =>
                 v.text("direction", field(item, "direction"), p.hint)
                 v.text("due", stamp(number(item, "due_at")), p.hint)
@@ -45,7 +46,22 @@ fn decisions(mut v: ui.View<Msg>, p: Ink, s: State, pending: bool) {
                 body(mut v, p, "args", field(d, "args"))
                 body(mut v, p, "feedback", field(d, "feedback"))
                 let evidence = field(d, "evidence_event_ids")
-                if evidence != "[]" { body(mut v, p, "refs", "Evidence events  ${evidence}") }
+                if !evidence.is_empty() && evidence != "[]" {
+                    if s.evidence is .Null {
+                        button(mut v, p, "Show evidence", .Evidence(evidence.clone()))
+                    } else {
+                        let events = rows(s.evidence, "events")
+                        section(mut v, p, "Evidence", events.len())
+                        for event in events {
+                            let event_id = number(event, "id")
+                            v.col("evidence${event_id}", ui.Box { gap: 5.0 }) { mut v =>
+                                v.text("time", stamp(number(event, "occurred_at")), p.hint)
+                                body(mut v, p, "title", field(event, "title"))
+                                body(mut v, p, "text", field(event, "body"))
+                            }
+                        }
+                    }
+                }
                 if pending || (status == "executed" && !(get(d, "undo") is .Null)) {
                     input(mut v, p, s, 4, "Optional feedback")
                     let feedback = optional(s.fields[4])
@@ -72,14 +88,27 @@ fn inbox(mut v: ui.View<Msg>, p: Ink, s: State) {
         v.text("total", "${total} events", p.heading)
         v.text("time", latest, p.hint)
         v.space()
-        button(mut v, p, "Sync local data", .Write("intel", "{\"op\":\"sync\",\"source\":\"all\",\"bootstrap_ontology\":true}"))
-        button(mut v, p, "Create weekly brief", .Write("intel", "{\"op\":\"brief\",\"period_days\":7,\"persist\":true}"))
+        button(mut v, p, "Sync local data", .Sync("intel", "{\"op\":\"sync\",\"source\":\"all\",\"bootstrap_ontology\":true}"))
+        for days in PERIODS {
+            let label = if days == 1 { "1 day" } else { "${days} days" }
+            v.button_box(label, label, .Hug, .Fixed(30.0), if days == s.period { p.selected } else { p.button }, .Period(days))
+        }
+        button(mut v, p, "Create brief", .Write("intel", "{\"op\":\"brief\",\"period_days\":${s.period},\"persist\":true}"))
     }
     line(mut v, p, "top")
     decisions(mut v, p, s, true)
     v.row("compose", ui.Box { gap: 10.0, align: .End }) { mut v =>
         input(mut v, p, s, 0, "New commitment")
         button(mut v, p, "Add", .Submit)
+    }
+    if !s.fields[0].is_empty() {
+        v.row("details", ui.Box { gap: 8.0, align: .End }) { mut v =>
+            for i in 0..DIRECTIONS.len() {
+                let label = DIRECTIONS[i]
+                v.button_box(label, label, .Hug, .Fixed(30.0), if s.direction == i { p.selected } else { p.button }, .Direction(i))
+            }
+            input(mut v, p, s, 1, "Notes")
+        }
     }
     commitments(mut v, p, s.data)
     let reports = rows(s.data, "reports")

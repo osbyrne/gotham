@@ -22,8 +22,21 @@ fn heading(page: Page) -> str {
     }
 }
 
+@derive(Copy, Eq)
+enum Reply { Replace, Reload, Saved, Evidence, Sync }
+
+const DIRECTIONS: [str; 3] = ["outbound", "inbound", "mutual"]
+const PERIODS: [i64; 3] = [1, 7, 30]
+const PRESETS: [str; 4] = [
+    "SELECT source, count(*) AS events FROM event GROUP BY source ORDER BY events DESC",
+    "SELECT e.kind, e.name, count(DISTINCT l.event_id) AS events FROM entity e LEFT JOIN event_entity l ON l.entity_id=e.id GROUP BY e.id ORDER BY events DESC, e.name LIMIT 50",
+    "SELECT direction, statement, datetime(due_at,'unixepoch','localtime') AS due FROM commitment WHERE status='open' ORDER BY due_at NULLS LAST",
+    "SELECT id, action_type, autonomy_tier, status, actor, policy_version, rationale FROM decision_action ORDER BY created_at DESC LIMIT 40",
+]
+
 enum Msg {
     Go(Page), Refresh, Edit(u64, str), Submit, PickKind(u64), Dossier(u64),
+    Direction(u64), Period(i64), Evidence(str), Sync(str, str), Preset(u64),
     Write(str, str), Task(u64, str), Expand(str), Days(i64), Theme, Density, Sidebar
 }
 
@@ -36,13 +49,18 @@ struct State {
     error: str = ""
     busy: bool = false
     outgoing: str = ""
-    reload: bool = false
+    reply: Reply = .Replace
+    evidence: std.json.Value = .Null
+    direction: u64 = 0
+    period: i64 = 7
+    notice: str = ""
     fields: [str; 5] = ["", "", "", "", ""]
     expanded: str = ""
     entity: u64 = 0
     kind: u64 = 0
     now: i64 = 0
     offset: i64 = 0
+    calendar_start: i64 = 0
 }
 
 fn get(obj: std.json.Value, key: str) -> std.json.Value { obj.get(key) ?? std.json.Value.Null }
@@ -58,10 +76,10 @@ fn number(obj: std.json.Value, key: str) -> u64 { std.num.parse_u64(field(obj, k
 fn quote(value: str) -> str { std.json.encode(value.trim()) }
 fn optional(value: str) -> str { if value.trim().is_empty() { "null" } else { quote(value) } }
 
-fn send(mut s: State, api: str, input: str, reload: bool) {
+fn send(mut s: State, api: str, input: str, reply: Reply) {
     s.error = ""
     s.busy = true
-    s.reload = reload
+    s.reply = reply
     s.outgoing = if api == "health" { "{\"api\":\"health\"}\n" } else {
         "{\"api\":${quote(api)},\"input\":${input}}\n"
     }
@@ -69,30 +87,37 @@ fn send(mut s: State, api: str, input: str, reload: bool) {
 
 fn refresh(mut s: State) {
     match s.page {
-        .Inbox => send(mut s, "intel", "{\"op\":\"overview\"}", false)
-        .Plan => send(mut s, "plan", "{\"op\":\"read\"}", false)
+        .Inbox => send(mut s, "intel", "{\"op\":\"overview\"}", .Replace)
+        .Plan => send(mut s, "plan", "{\"op\":\"read\"}", .Replace)
         .Events => {
-            let input = "{\"op\":\"search\",\"query\":${optional(s.fields[0])},\"source\":${optional(s.fields[1])},\"kind\":${optional(s.fields[2])},\"limit\":100}"
-            send(mut s, "intel", input, false)
+            let days = std.num.parse_i64(s.fields[3].trim()) ?? -1i64
+            if !s.fields[3].trim().is_empty() && (days < 1 || days > 36500) {
+                s.error = "Use a whole number of days from 1 to 36500."
+                return
+            }
+            let start = if days > 0 { "${s.now - days * 86400}" } else { "null" }
+            let input = "{\"op\":\"search\",\"start_ts\":${start},\"query\":${optional(s.fields[0])},\"source\":${optional(s.fields[1])},\"kind\":${optional(s.fields[2])},\"limit\":100}"
+            send(mut s, "intel", input, .Replace)
         }
         .Sql => {
             let input = "{\"op\":\"query_sql\",\"sql\":${quote(s.fields[0])},\"limit\":100}"
-            send(mut s, "intel", input, false)
+            send(mut s, "intel", input, .Replace)
         }
         .Ontology => {
-            let input = "{\"op\":\"list_entities\",\"query\":${optional(s.fields[0])},\"limit\":100}"
-            send(mut s, "intel", input, false)
+            let input = "{\"op\":\"list_entities\",\"kind\":${optional(s.fields[3])},\"query\":${optional(s.fields[0])},\"limit\":100}"
+            send(mut s, "intel", input, .Replace)
         }
         .Dossier => {
             let id = s.entity
-            send(mut s, "intel", "{\"op\":\"get_entity\",\"id_or_name\":\"${id}\"}", false)
+            send(mut s, "intel", "{\"op\":\"get_entity\",\"id_or_name\":\"${id}\"}", .Replace)
         }
         .Calendar => {
-            let start = s.now - 3 * 86400 + s.offset * 86400
-            send(mut s, "calendar", "{\"op\":\"read\",\"start\":${start},\"end\":${start + 604800}}", false)
+            let start = (s.now / 86400 + s.offset - 3) * 86400
+            s.calendar_start = start
+            send(mut s, "calendar", "{\"op\":\"read\",\"start\":${start},\"end\":${start + 604800}}", .Replace)
         }
-        .Sleep | .Meals => send(mut s, "health", "", false)
-        .Connectors => send(mut s, "connectors", "{\"op\":\"list\"}", false)
+        .Sleep | .Meals => send(mut s, "health", "", .Replace)
+        .Connectors => send(mut s, "connectors", "{\"op\":\"list\"}", .Replace)
         .Settings => {}
     }
 }
@@ -106,26 +131,51 @@ fn receive(mut s: State, reply: std.json.Value) {
     }
     let data = get(reply, "data")
     if data is .Null { s.error = "Gotham returned an unreadable response."; return }
-    if s.reload {
-        s.expanded = ""
-        if s.page == .Plan {
-            s.fields[0] = ""
-        } else {
-            s.fields = ["", "", "", "", ""]
+    match s.reply {
+        .Replace => s.data = move data
+        .Evidence => s.evidence = move data
+        .Saved | .Reload | .Sync => {
+            if s.reply == .Saved {
+                if s.page == .Plan {
+                    s.fields[0] = ""
+                } else {
+                    s.fields = ["", "", "", "", ""]
+                    s.direction = 0
+                }
+            }
+            if s.reply == .Sync {
+                let results = rows(data, if s.page == .Connectors { "results" } else { "sync" })
+                let count = 0u64
+                let errors = ""
+                for result in results {
+                    count += number(result, "ingested")
+                    let error = field(result, "error")
+                    if !error.is_empty() {
+                        let name = field(result, if s.page == .Connectors { "provider" } else { "source" })
+                        errors.push("\n${name} · ${error}")
+                    }
+                }
+                s.notice = "Imported ${count} events.${errors}"
+            }
+            let report = number(data, "report_id")
+            s.expanded = if report > 0 { "brief${report}" } else { "" }
+            s.evidence = .Null
+            s.fields[4] = ""
+            refresh(mut s)
         }
-        refresh(mut s)
-    } else {
-        s.data = move data
     }
 }
 
 fn navigate(mut s: State, page: Page) {
     s.page = page
+    s.evidence = .Null
+    s.notice = ""
+    s.direction = 0
     s.data = .Null
     s.expanded = ""
     s.error = ""
     s.fields = ["", "", "", "", ""]
-    if page == .Sql { s.fields[0] = "SELECT source, count(*) AS events FROM event GROUP BY source" }
+    if page == .Sql { s.fields[0] = PRESETS[0].clone() }
     if page == .Plan { s.fields[1] = "Personal"; s.fields[2] = "30" }
     refresh(mut s)
 }
@@ -135,26 +185,32 @@ fn submit(mut s: State) {
     match s.page {
         .Inbox => {
             if s.fields[0].trim().is_empty() { s.error = "Enter a commitment."; return }
-            send(mut s, "intel", "{\"op\":\"record_commitment\",\"statement\":${title}}", true)
+            let direction = quote(DIRECTIONS[s.direction])
+            let notes = optional(s.fields[1])
+            send(mut s, "intel", "{\"op\":\"record_commitment\",\"statement\":${title},\"direction\":${direction},\"notes\":${notes}}", .Saved)
         }
         .Plan => {
             let rev = number(get(s.data, "plan"), "revision")
             let minutes = std.num.parse_u64(s.fields[2].trim()) ?? 0u64
             if minutes < 1 || minutes > 1440 { s.error = "Choose 1 to 1440 minutes."; return }
             let project = quote(s.fields[1])
-            send(mut s, "plan", "{\"op\":\"save\",\"revision\":${rev},\"task\":{\"title\":${title},\"project\":${project},\"minutes\":${minutes},\"notes\":\"\"}}", true)
+            send(mut s, "plan", "{\"op\":\"save\",\"revision\":${rev},\"task\":{\"title\":${title},\"project\":${project},\"minutes\":${minutes},\"notes\":\"\"}}", .Saved)
         }
         .Ontology => {
             let kind = quote(KINDS[s.kind])
             let name = quote(s.fields[1])
             let summary = optional(s.fields[2])
-            send(mut s, "intel", "{\"op\":\"upsert_entity\",\"kind\":${kind},\"name\":${name},\"summary\":${summary}}", true)
+            let aliases: Vec<str> = []
+            for alias in s.fields[4].split(",") {
+                if !alias.trim().is_empty() { aliases.push(alias.trim()) }
+            }
+            send(mut s, "intel", "{\"op\":\"upsert_entity\",\"kind\":${kind},\"name\":${name},\"summary\":${summary},\"aliases\":${std.json.encode(aliases)}}", .Saved)
         }
         .Dossier => {
             let other = std.num.parse_u64(s.fields[0].trim()) ?? 0u64
             if other == 0 || other == s.entity { s.error = "Enter a different entity number."; return }
             let relation = quote(s.fields[1])
-            send(mut s, "intel", "{\"op\":\"link_entities\",\"from_entity_id\":${s.entity},\"to_entity_id\":${other},\"relation\":${relation}}", true)
+            send(mut s, "intel", "{\"op\":\"link_entities\",\"from_entity_id\":${s.entity},\"to_entity_id\":${other},\"relation\":${relation},\"notes\":${optional(s.fields[2])}}", .Saved)
         }
         _ => refresh(mut s)
     }
@@ -169,14 +225,20 @@ fn reduce(mut s: State, move msg: Msg) {
         .Submit => submit(mut s)
         .PickKind(i) => s.kind = i
         .Dossier(id) => { s.entity = id; navigate(mut s, .Dossier) }
-        .Write(api, input) => send(mut s, api, input, true)
+        .Period(days) => s.period = days
+        .Direction(index) => s.direction = index
+        .Preset(i) => { s.fields[0] = PRESETS[i].clone(); refresh(mut s) }
+        .Sync(api, input) => { s.notice = ""; send(mut s, api, input, .Sync) }
+        .Evidence(ids) => send(mut s, "intel", "{\"op\":\"get_events\",\"ids\":${ids}}", .Evidence)
+        .Write(api, input) => send(mut s, api, input, .Reload)
         .Task(id, action) => {
             let rev = number(get(s.data, "plan"), "revision")
-            send(mut s, "plan", "{\"op\":\"action\",\"revision\":${rev},\"id\":${id},\"action\":${quote(action)}}", false)
+            send(mut s, "plan", "{\"op\":\"action\",\"revision\":${rev},\"id\":${id},\"action\":${quote(action)}}", .Replace)
         }
         .Days(delta) => { s.offset += delta; refresh(mut s) }
         .Expand(key) => {
-            s.fields[4] = ""
+            s.evidence = .Null
+            if s.page == .Inbox { s.fields[4] = "" }
             s.expanded = if s.expanded == key { "" } else { key.clone() }
         }
         .Theme => s.dark = !s.dark

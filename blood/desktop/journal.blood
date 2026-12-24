@@ -5,7 +5,7 @@ fn duration(minutes: u64) -> str {
 }
 
 fn calendar(mut v: ui.View<Msg>, p: Ink, s: State) {
-    let start = s.now - 259200 + s.offset * 86400
+    let start = s.calendar_start
     let first = stamp(start.to_u64())
     let last = stamp((start + 604800).to_u64())
     v.row("range", ui.Box { gap: 8.0, align: .Center }) { mut v =>

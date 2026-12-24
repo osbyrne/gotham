@@ -31,6 +31,7 @@ fn events(mut v: ui.View<Msg>, p: Ink, s: State) {
             input(mut v, p, s, 0, "Full-text search")
             input(mut v, p, s, 1, "Source")
             input(mut v, p, s, 2, "Kind")
+            input(mut v, p, s, 3, "Last N days")
             button(mut v, p, "Search", .Submit)
             button(mut v, p, "SQL", .Go(.Sql))
         } else {
@@ -40,6 +41,12 @@ fn events(mut v: ui.View<Msg>, p: Ink, s: State) {
         }
     }
     if s.page == .Events { event_list(mut v, p, s, "events"); return }
+    v.row("presets", ui.Box { gap: 8.0 }) { mut v =>
+        button(mut v, p, "Events by source", .Preset(0))
+        button(mut v, p, "Top entities", .Preset(1))
+        button(mut v, p, "Open commitments", .Preset(2))
+        button(mut v, p, "Decision audit", .Preset(3))
+    }
     let list = rows(s.data, "rows")
     let columns = rows(s.data, "columns")
     section(mut v, p, "Results", list.len())
@@ -85,6 +92,7 @@ fn ontology(mut v: ui.View<Msg>, p: Ink, s: State) {
         v.row("link", ui.Box { gap: 8.0, align: .End }) { mut v =>
             input(mut v, p, s, 0, "Target entity number")
             input(mut v, p, s, 1, "Relationship")
+            input(mut v, p, s, 2, "Notes")
             button(mut v, p, "Link", .Submit)
         }
         edges(mut v, p, s, true)
@@ -95,6 +103,7 @@ fn ontology(mut v: ui.View<Msg>, p: Ink, s: State) {
     }
     v.row("lookup", ui.Box { gap: 8.0, align: .End }) { mut v =>
         input(mut v, p, s, 0, "Find an entity")
+        input(mut v, p, s, 3, "Kind")
         button(mut v, p, "Search", .Refresh)
         button(mut v, p, "Add or update", .Expand("edit"))
     }
@@ -107,6 +116,7 @@ fn ontology(mut v: ui.View<Msg>, p: Ink, s: State) {
         v.row("edit", ui.Box { gap: 8.0, align: .End }) { mut v =>
             input(mut v, p, s, 1, "Name")
             input(mut v, p, s, 2, "Summary")
+            input(mut v, p, s, 4, "Aliases, comma separated")
             button(mut v, p, "Save", .Submit)
         }
     }
@@ -142,7 +152,7 @@ fn connectors(mut v: ui.View<Msg>, p: Ink, s: State) {
                 v.space()
                 v.text("count", "${count} events", p.hint)
                 if field(item, "connected") == "true" {
-                    button(mut v, p, "Sync", .Write("connectors", "{\"op\":\"sync\",\"provider\":${quote(provider)}}"))
+                    button(mut v, p, "Sync", .Sync("connectors", "{\"op\":\"sync\",\"provider\":${quote(provider)}}"))
                 }
             }
             body(mut v, p, "description", field(item, "subtitle"))

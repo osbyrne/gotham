@@ -34,7 +34,7 @@ fn ink(mut v: ui.View<Msg>, s: State) -> Ink {
         input: v.style(ui.Style { border: .Some(t.border), border_w: 1.0, radius: 7.0, pad: ui.Insets.xy(10.0, 6.0), bg: .Some(t.bg), ..base })
         line: v.style(ui.Style { bg: .Some(t.border) })
         gap: if s.compact { 6.0 } else { 13.0 }
-        width: (std.num.max(180.0, avail) / 8.0).to_u64()
+        width: std.num.max(180.0, avail).to_u64()
     }
 }
 
@@ -42,10 +42,7 @@ fn button(mut v: ui.View<Msg>, p: Ink, label: str, move msg: Msg) {
     v.button_box(label, label, .Hug, .Fixed(30.0), p.button, move msg)
 }
 fn input(mut v: ui.View<Msg>, p: Ink, s: State, index: u64, label: str) {
-    v.col(label, ui.Box { gap: 5.0 }) { mut v =>
-        v.text("label", label, p.hint)
-        v.field("value", label, s.fields[index], ui.FieldSpec { style: p.input }, |move text| .Edit(index, move text))
-    }
+    v.field(label, label, s.fields[index], ui.FieldSpec { style: p.input }, |move text| .Edit(index, move text))
 }
 fn line(mut v: ui.View<Msg>, p: Ink, key: str) {
     v.rect(key, ui.Box { h: .Fixed(1.0), style: p.line })
@@ -57,11 +54,24 @@ fn body(mut v: ui.View<Msg>, p: Ink, key: str, text: str) {
         for part in text.lines() {
             let start = 0u64
             while start < part.len() {
-                let end = part.floor_char_boundary(std.num.min(start + p.width, part.len()))
+                let end = part.floor_char_boundary(std.num.min(start + p.width / 4, part.len()))
+                let font = ui.Font.sized(14.0, 0u8)
+                if v.measure_text(part[start..end], font) > p.width.to_f32() {
+                    let lo = start
+                    let hi = end
+                    while hi - lo > 4 {
+                        let mid = part.floor_char_boundary(lo + (hi - lo) / 2)
+                        if mid == lo { break }
+                        if v.measure_text(part[start..mid], font) > p.width.to_f32() { hi = mid }
+                        else { lo = mid }
+                    }
+                    if lo > start { end = lo }
+                }
                 if end < part.len() {
                     let j = end
-                    while j > start + p.width / 2 && part.byte(j - 1) != 32u8 { j -= 1 }
-                    if j > start + p.width / 2 { end = j }
+                    let half = start + (end - start) / 2
+                    while j > half && part.byte(j - 1) != 32u8 { j -= 1 }
+                    if j > half { end = j }
                 }
                 v.text_box("l${i}", part[start..end], .Fill, .Hug, p.text)
                 start = end
@@ -123,6 +133,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                 if s.busy { v.text("loading", "Working…", p.hint) }
                 if s.page != .Settings { button(mut v, p, "Refresh", .Refresh) }
             }
+            if !s.notice.is_empty() { body(mut v, p, "notice", s.notice) }
             if !s.error.is_empty() { body(mut v, p, "error", s.error) }
             v.scroll(heading(s.page), ui.Box { h: .Fill, gap: p.gap }) { mut v =>
                 match s.page {
