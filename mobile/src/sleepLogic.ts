@@ -1,3 +1,5 @@
+import { inWindow } from '../../blood/shared'
+
 export interface SleepSample {
   t: string
   bpm?: number | null
@@ -63,12 +65,7 @@ export function isWithinClockWindow(
   endHour: number,
   endMinute: number,
 ): boolean {
-  const start = startHour * 60 + startMinute
-  const end = endHour * 60 + endMinute
-  if (start <= end) {
-    return minuteOfDay >= start && minuteOfDay <= end
-  }
-  return minuteOfDay >= start || minuteOfDay <= end
+  return inWindow(minuteOfDay, startHour * 60 + startMinute, endHour * 60 + endMinute)
 }
 
 export function formatShortTimestamp(iso: string | null | undefined): string {

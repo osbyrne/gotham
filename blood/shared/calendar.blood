@@ -1,0 +1,186 @@
+namespace shared
+
+@export("inWindow")
+pub fn in_window(minute: f64, start: f64, end: f64) -> bool {
+    if start <= end { minute >= start && minute <= end }
+    else { minute >= start || minute <= end }
+}
+
+@export("mealBucket")
+pub fn meal_bucket(t: f64) -> i32 {
+    if t >= 300.0 && t < 660.0 { 0i32 }
+    else if t >= 660.0 && t < 930.0 { 1i32 }
+    else if t >= 930.0 && t < 1080.0 { 2i32 }
+    else { 3i32 }
+}
+
+// Each sorted event has five slots: start, end, lane, cluster width and scratch.
+// Reuse the scratch slots for the end of the last event in each occupied lane.
+@export("positionEvents")
+pub fn position_events(mut events: [f64]) -> i32 {
+    if events.len % 5 != 0 { return -1i32 }
+    let first = 0u64
+    while first < events.len {
+        let until = events[first + 1]
+        let lanes = 0u64
+        let i = first
+        while i < events.len && (i == first || events[i] < until) {
+            let lane = 0u64
+            while lane < lanes && events[first + lane * 5 + 4] > events[i] { lane += 1 }
+            if lane == lanes { lanes += 1 }
+            let end = events[i + 1]
+            events[first + lane * 5 + 4] = end
+            events[i + 2] = lane.to_f64()
+            until = std.num.max(until, end)
+            i += 5
+        }
+        while first < i {
+            events[first + 3] = lanes.to_f64()
+            first += 5
+        }
+    }
+    0i32
+}
+
+// Blockers arrive in start order, followed by space for one extra interval.
+// Each consumed blocker can produce at most one gap, so output never overtakes input.
+@export("uncovered")
+pub fn uncovered(start: f64, end: f64, mut spans: [f64]) -> i32 {
+    if spans.len < 2 || spans.len % 2 != 0 { return -1i32 }
+    let cursor = start
+    let write = 0u64
+    let i = 0u64
+    while i + 2 < spans.len {
+        let a = spans[i]
+        let b = spans[i + 1]
+        if a >= end { break }
+        if b > cursor && b > a {
+            if a - cursor >= 600.0 {
+                spans[write] = cursor
+                spans[write + 1] = a
+                write += 2
+            }
+            cursor = b
+        }
+        i += 2
+    }
+    if end - cursor >= 600.0 {
+        spans[write] = cursor
+        spans[write + 1] = end
+        write += 2
+    }
+    write.to_i32()
+}
+
+@export("sleepSpans")
+pub fn sleep_spans(start: f64, end: f64, bed: f64, wake: f64, mut spans: [f64]) -> i32 {
+    if spans.len < 4 { return -1i32 }
+    if bed == wake { return 0i32 }
+    if bed < wake {
+        spans[0] = start + bed * 60.0
+        spans[1] = start + wake * 60.0
+        return 2i32
+    }
+    let i = 0u64
+    if wake > 0.0 {
+        spans[0] = start
+        spans[1] = start + wake * 60.0
+        i = 2
+    }
+    if bed < 1440.0 {
+        spans[i] = start + bed * 60.0
+        spans[i + 1] = end
+        i += 2
+    }
+    i.to_i32()
+}
+
+@export("activityWindows")
+pub fn activity_windows(days: f64, mut hits: [f64]) -> i32 {
+    if hits.len != 48 { return -1i32 }
+    if days <= 0.0 { return 0i32 }
+    let threshold = if days <= 2.0 { 1.0 } else { std.num.max(2.0, days * 0.3) }
+    let output: [f64; 48] = [0.0; 48]
+    let i = 0u64
+    let n = 0u64
+    while i < 48 {
+        if hits[i] < threshold { i += 1; continue }
+        output[n] = i.to_f64() * 30.0
+        while i < 48 && hits[i] >= threshold { i += 1 }
+        output[n + 1] = i.to_f64() * 30.0
+        n += 2
+    }
+    for j in 0..n { hits[j] = output[j] }
+    n.to_i32()
+}
+
+test "touching events reuse lanes and chained overlaps share one width" {
+    let events: [f64; 20] = [
+        1.0, 4.0, 0.0, 0.0, 0.0, 2.0, 6.0, 0.0, 0.0, 0.0,
+        4.0, 7.0, 0.0, 0.0, 0.0, 7.0, 9.0, 0.0, 0.0, 0.0
+    ]
+    assert position_events(mut events) == 0
+    assert events[2] == 0.0 && events[7] == 1.0 && events[12] == 0.0
+    assert events[3] == 2.0 && events[13] == 2.0 && events[18] == 1.0
+}
+
+test "overlapping blockers leave only gaps of at least ten minutes" {
+    let spans: [f64; 8] = [600.0, 900.0, 650.0, 800.0, 1499.0, 2000.0, 0.0, 0.0]
+    assert uncovered(0.0, 3000.0, mut spans) == 4
+    assert spans[0] == 0.0 && spans[1] == 600.0 && spans[2] == 2000.0 && spans[3] == 3000.0
+}
+
+// Input is (local minute, kcal) pairs. The final 16 slots hold four
+// (bucket, median minute, count, rounded kcal or -1) records.
+@export("mealPatterns")
+pub fn meal_patterns(mut data: [f64]) -> i32 {
+    if data.len < 16 || data.len % 2 != 0 { return -1i32 }
+    let limit = data.len - 16
+    let counts: [u32; 1440] = [0u32; 1440]
+    let totals: [u32; 4] = [0u32; 4]
+    let calories: [f64; 4] = [0.0; 4]
+    let known: [u32; 4] = [0u32; 4]
+    let i = 0u64
+    while i < limit {
+        let minute = data[i]
+        let kcal = data[i + 1]
+        if !(minute >= 0.0 && minute < 1440.0) { return -1i32 }
+        let bucket = meal_bucket(minute).to_u64()
+        counts[minute.to_u64()] += 1u32
+        totals[bucket] += 1u32
+        if kcal > 0.0 && std.f64.is_finite(kcal) {
+            known[bucket] += 1u32
+            calories[bucket] += kcal
+        }
+        i += 2
+    }
+    let seen: [u32; 4] = [0u32; 4]
+    let out = limit
+    for m in 0..1440u64 {
+        if counts[m] == 0 { continue }
+        let bucket = meal_bucket(m.to_f64()).to_u64()
+        let middle = totals[bucket] / 2u32
+        let before = seen[bucket]
+        seen[bucket] += counts[m]
+        if before <= middle && seen[bucket] > middle {
+            data[out] = bucket.to_f64()
+            data[out + 1] = m.to_f64()
+            data[out + 2] = totals[bucket].to_f64()
+            data[out + 3] = if known[bucket] == 0 { -1.0 }
+                else { std.f64.floor(calories[bucket] / known[bucket].to_f64() + 0.5) }
+            out += 4
+        }
+    }
+    (out - limit).to_i32()
+}
+
+test "meal medians include pending meals without counting missing calories" {
+    let data: [f64; 22] = [0.0; 22]
+    data[0] = 500.0
+    data[1] = 425.0
+    data[2] = 530.0
+    data[4] = 790.0
+    assert meal_patterns(mut data) == 8
+    assert data[7] == 530.0 && data[8] == 2.0 && data[9] == 425.0
+    assert data[11] == 790.0 && data[13] == -1.0
+}

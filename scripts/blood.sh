@@ -20,9 +20,19 @@ export PATH="$sdk:$PATH"
 export BLOOD_CC=/usr/bin/clang
 export SDKROOT=$(/usr/bin/xcrun --sdk macosx --show-sdk-path)
 case "${1:-run}" in
-  test) cd blood/desktop; exec blood test ;;
+  test)
+    (cd blood/shared && blood test)
+    cd blood/desktop
+    exec blood test ;;
+  shared)
+    linker="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/ {print $2}')/bin/gcc-ld/wasm-ld"
+    export BLOOD_WASM_LD="${BLOOD_WASM_LD:-$linker}"
+    (cd blood/shared && blood test && BLOOD_CPU=-mno-simd128 blood build shared --target wasm32-unknown-unknown --emit cdylib -o "$root/target/shared.wasm")
+    bunx --package binaryen@134.0.0 wasm2js target/shared.wasm --enable-bulk-memory --enable-nontrapping-float-to-int -Oz -o target/shared.js
+    bun scripts/blood-runtime.mjs target/shared.js
+    exit 0 ;;
   build|run) ;;
-  *) echo "Usage: scripts/blood.sh [build|run|test]" >&2; exit 1 ;;
+  *) echo "Usage: scripts/blood.sh [build|run|test|shared]" >&2; exit 1 ;;
 esac
 cargo build --locked --release --bin gotham
 app="$root/target/release/Gotham Blood.app"

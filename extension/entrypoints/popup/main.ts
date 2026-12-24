@@ -1,3 +1,4 @@
+import { validDomain } from "../../../blood/shared";
 import {
   AuthError,
   OfflineError,
@@ -21,8 +22,7 @@ let activePort: number | undefined;
 let id = crypto.randomUUID();
 
 function report(error: unknown) {
-  status.textContent =
-    error instanceof Error ? error.message : "Could not connect.";
+  status.textContent = error instanceof Error ? error.message : "Could not connect.";
 }
 
 function setView(view: "loading" | "disconnected" | "pair" | "connected") {
@@ -47,29 +47,22 @@ function showCode(code?: string) {
 function show(data: Summary) {
   const next = data.next;
   element("next").textContent = next?.title ?? "No active tasks";
-  element("meta").textContent = next
-    ? `Up next · ${next.project} · ${next.minutes} min`
-    : "Today";
+  element("meta").textContent = next ? `Up next · ${next.project} · ${next.minutes} min` : "Today";
   element("reason").textContent = next?.reason ?? "";
   const select = element("project") as HTMLSelectElement;
   const previous = select.value || "Personal";
   select.replaceChildren(
-    ...data.projects.map(
-      ({ name }) => new Option(name, name, false, name === previous),
-    ),
+    ...data.projects.map(({ name }) => new Option(name, name, false, name === previous)),
   );
   element("counts").textContent = data.sites.length
-    ? "Today by sample count\n" +
-      data.sites.map((s) => s.host + " · " + s.samples).join("\n")
+    ? "Today by sample count\n" + data.sites.map((s) => s.host + " · " + s.samples).join("\n")
     : "No samples today.";
   setView("connected");
 }
 
 function controls() {
   field("excluded").value = config?.excluded.join(", ") ?? "";
-  element("toggle").textContent = config?.tracking
-    ? "Stop sampling"
-    : "Start sampling";
+  element("toggle").textContent = config?.tracking ? "Stop sampling" : "Start sampling";
   sites.querySelector("summary")!.textContent =
     "Site activity · " + (config?.tracking ? "on" : "off");
 }
@@ -159,8 +152,7 @@ async function load({ autoPair = true }: { autoPair?: boolean } = {}) {
   config = await settings();
   controls();
   if (config?.key) {
-    const candidate =
-      config.port === port ? config : { ...config, port };
+    const candidate = config.port === port ? config : { ...config, port };
     try {
       const data = await summary(candidate);
       if (candidate !== config) await persist(candidate);
@@ -261,10 +253,8 @@ field("excluded").onchange = async () => {
     .value.toLowerCase()
     .split(/[\s,]+/)
     .filter(Boolean);
-  if (excluded.some((domain) => !/^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(domain))) {
-    field("excluded").setCustomValidity(
-      "Enter domain names without a scheme or path.",
-    );
+  if (excluded.some((domain) => !validDomain(domain))) {
+    field("excluded").setCustomValidity("Enter domain names without a scheme or path.");
     field("excluded").reportValidity();
     return;
   }
@@ -283,8 +273,7 @@ element("toggle").onclick = async () => {
 };
 
 element("clear").onclick = async () => {
-  if (!config || !confirm("Erase all browser samples in this workspace?"))
-    return;
+  if (!config || !confirm("Erase all browser samples in this workspace?")) return;
   try {
     await send(config, { op: "clear" });
     element("counts").textContent = "No samples today.";

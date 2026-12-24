@@ -1,3 +1,5 @@
+import { sampleAllowed } from "../blood/shared";
+
 export const LOCAL_PORTS = [4782, 4781] as const;
 
 export type Connection = {
@@ -22,9 +24,7 @@ export type PairStart = {
   code: string;
   pair_url: string;
 };
-export type PairPoll =
-  | { status: "pending" }
-  | { status: "approved"; token: string };
+export type PairPoll = { status: "pending" } | { status: "approved"; token: string };
 
 export class OfflineError extends Error {
   constructor(message = "Disconnected. Please run the Gotham app.") {
@@ -41,9 +41,7 @@ export class AuthError extends Error {
 }
 
 export async function settings(): Promise<Connection | undefined> {
-  return (await chrome.storage.local.get("connection")).connection as
-    | Connection
-    | undefined;
+  return (await chrome.storage.local.get("connection")).connection as Connection | undefined;
 }
 
 export async function probe(port: number): Promise<boolean> {
@@ -65,9 +63,7 @@ export async function discoverPort(): Promise<number | undefined> {
   const results = await Promise.all(
     LOCAL_PORTS.map(async (port) => ((await probe(port)) ? port : undefined)),
   );
-  return results.find(
-    (port): port is (typeof LOCAL_PORTS)[number] => port !== undefined,
-  );
+  return results.find((port): port is (typeof LOCAL_PORTS)[number] => port !== undefined);
 }
 
 export async function startPairing(port: number): Promise<PairStart> {
@@ -91,18 +87,15 @@ export async function pollPairing(
   session_id: string,
   poll_secret: string,
 ): Promise<PairPoll> {
-  const response = await fetch(
-    `http://127.0.0.1:${port}/browser/pair/complete`,
-    {
-      method: "POST",
-      credentials: "omit",
-      redirect: "error",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id, poll_secret }),
-      signal: AbortSignal.timeout(4500),
-    },
-  ).catch(() => {
+  const response = await fetch(`http://127.0.0.1:${port}/browser/pair/complete`, {
+    method: "POST",
+    credentials: "omit",
+    redirect: "error",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_id, poll_secret }),
+    signal: AbortSignal.timeout(4500),
+  }).catch(() => {
     throw new OfflineError();
   });
   if (!response.ok) {
@@ -128,9 +121,7 @@ export async function send(config: Connection, body: object) {
   });
   if (!response.ok) {
     if (response.status === 403) throw new AuthError();
-    throw new Error(
-      "Gotham rejected the request. Check the project and fields.",
-    );
+    throw new Error("Gotham rejected the request. Check the project and fields.");
   }
   return response.json();
 }
@@ -146,16 +137,5 @@ export function sampleHost(raw: string | undefined, excluded: string[]) {
   const link = pageLink(raw);
   if (!link) return;
   const host = new URL(link).hostname.replace(/\.$/, "");
-  if (
-    !host.includes(".") ||
-    !/^[a-z0-9.-]+$/.test(host) ||
-    /^[0-9.]+$/.test(host)
-  )
-    return;
-  if (
-    ![...excluded, "local", "localhost"].some(
-      (domain) => host === domain || host.endsWith("." + domain),
-    )
-  )
-    return host;
+  if (sampleAllowed(host, excluded)) return host;
 }

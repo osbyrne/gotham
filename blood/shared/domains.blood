@@ -1,0 +1,60 @@
+namespace shared
+
+fn allowed_char(c: u8) -> bool {
+    (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'
+}
+
+@export("validDomain")
+pub fn valid_domain(host: [u8]) -> bool {
+    let empty = true
+    for c in host {
+        if c == '.' {
+            if empty { return false }
+            empty = true
+        } else {
+            if !allowed_char(c) { return false }
+            empty = false
+        }
+    }
+    !empty
+}
+
+fn matches(host: [u8], suffix: [u8]) -> bool {
+    if suffix.len == 0 || suffix.len > host.len { return false }
+    let offset = host.len - suffix.len
+    if offset > 0 && host[offset - 1] != '.' { return false }
+    for i in 0..suffix.len { if host[offset + i] != suffix[i] { return false } }
+    true
+}
+
+// Newline-separated ASCII domains, with the candidate first.
+@export("sampleAllowed")
+pub fn sample_allowed(input: [u8]) -> bool {
+    let end = 0u64
+    let dot = false
+    let named = false
+    while end < input.len && input[end] != 10u8 {
+        if input[end] == '.' { dot = true }
+        else if input[end] < '0' || input[end] > '9' { named = true }
+        end += 1
+    }
+    let host = input[0..end]
+    if !dot || !named || !valid_domain(host) || matches(host, "local") || matches(host, "localhost") { return false }
+    let i = end
+    while i < input.len {
+        i += 1
+        let start = i
+        while i < input.len && input[i] != 10u8 { i += 1 }
+        if matches(host, input[start..i]) { return false }
+    }
+    true
+}
+
+test "sampling respects label boundaries and never includes local names" {
+    assert sample_allowed("notexample.com\nexample.com")
+    assert !sample_allowed("sub.example.com\nexample.com")
+    assert !sample_allowed("example.com\nexample.com")
+    assert !sample_allowed("host.local")
+    assert !sample_allowed("127.0.0.1")
+    assert !valid_domain("one..two")
+}

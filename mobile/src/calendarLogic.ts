@@ -1,3 +1,11 @@
+import {
+  activityWindows,
+  mealBucketLabel,
+  mealPatterns as summarizeMeals,
+  positionEvents,
+  sleepSpans,
+  subtractIntervals,
+} from '../../blood/shared'
 import type {
   ActiveFocusRecord,
   BrowserSampleRecord,
@@ -206,19 +214,6 @@ function circularMeanMinutes(values: number[]): number | null {
   return mins % 1440
 }
 
-function mealBucketLabel(minuteOfDay: number): { key: string; label: string } {
-  if (minuteOfDay >= 5 * 60 && minuteOfDay < 11 * 60) {
-    return { key: 'breakfast', label: 'Breakfast' }
-  }
-  if (minuteOfDay >= 11 * 60 && minuteOfDay < 15 * 60 + 30) {
-    return { key: 'lunch', label: 'Lunch' }
-  }
-  if (minuteOfDay >= 15 * 60 + 30 && minuteOfDay < 18 * 60) {
-    return { key: 'snack', label: 'Snack' }
-  }
-  return { key: 'dinner', label: 'Dinner' }
-}
-
 interface RawInterval {
   id: string
   kind: PatternKind
@@ -243,32 +238,6 @@ function overlapsAny(
     }
   }
   return false
-}
-
-function subtractIntervals(
-  startSec: number,
-  endSec: number,
-  blockers: { startSec: number; endSec: number }[],
-): { startSec: number; endSec: number }[] {
-  let pieces = [{ startSec, endSec }]
-  for (const b of blockers) {
-    const next: { startSec: number; endSec: number }[] = []
-    for (const p of pieces) {
-      if (b.endSec <= p.startSec || b.startSec >= p.endSec) {
-        next.push(p)
-      } else {
-        if (b.startSec > p.startSec) {
-          next.push({ startSec: p.startSec, endSec: b.startSec })
-        }
-        if (b.endSec < p.endSec) {
-          next.push({ startSec: b.endSec, endSec: p.endSec })
-        }
-      }
-    }
-    pieces = next
-    if (pieces.length === 0) break
-  }
-  return pieces.filter((p) => p.endSec - p.startSec >= 10 * 60)
 }
 
 function buildBrowserActivityBlocks(
@@ -382,48 +351,16 @@ function estimateMealPatterns(
   meals: MealRecord[],
   pendingMeals: PendingMealUpload[],
 ): { label: string; minuteOfDay: number; count: number; avgCalories: number | null }[] {
-  const buckets = new Map<
-    string,
-    { label: string; minutes: number[]; calories: number[] }
-  >()
-
+  const samples: number[] = []
   const pushMeal = (iso: string, calories: number | null | undefined) => {
     const sec = parseIsoToSec(iso)
     if (sec === null) return
     const d = new Date(sec * 1000)
-    const min = d.getHours() * 60 + d.getMinutes()
-    const bucket = mealBucketLabel(min)
-    const entry = buckets.get(bucket.key) ?? {
-      label: bucket.label,
-      minutes: [],
-      calories: [],
-    }
-    entry.minutes.push(min)
-    if (calories != null && Number.isFinite(calories) && calories > 0) {
-      entry.calories.push(calories)
-    }
-    buckets.set(bucket.key, entry)
+    samples.push(d.getHours() * 60 + d.getMinutes(), calories ?? 0)
   }
-
-  for (const m of meals) pushMeal(m.eaten_at, m.calories_kcal)
-  for (const p of pendingMeals) pushMeal(p.eaten_at, null)
-
-  const results: { label: string; minuteOfDay: number; count: number; avgCalories: number | null }[] = []
-  for (const entry of buckets.values()) {
-    const sorted = [...entry.minutes].sort((a, b) => a - b)
-    const median = sorted[Math.floor(sorted.length / 2)]
-    const avgCalories =
-      entry.calories.length > 0
-        ? Math.round(entry.calories.reduce((a, b) => a + b, 0) / entry.calories.length)
-        : null
-    results.push({
-      label: entry.label,
-      minuteOfDay: median,
-      count: entry.minutes.length,
-      avgCalories,
-    })
-  }
-  return results.sort((a, b) => a.minuteOfDay - b.minuteOfDay)
+  for (const meal of meals) pushMeal(meal.eaten_at, meal.calories_kcal)
+  for (const meal of pendingMeals) pushMeal(meal.eaten_at, null)
+  return summarizeMeals(samples)
 }
 
 function estimateActivityWindows(
@@ -457,32 +394,7 @@ function estimateActivityWindows(
     markTimestamp(minute * 60)
   }
 
-  const totalDays = allActiveDays.size
-  if (totalDays === 0) return []
-
-  const minHits = totalDays <= 2 ? 1 : Math.max(2, Math.ceil(totalDays * 0.3))
-  const windows: { startMinute: number; endMinute: number; label: string }[] = []
-
-  let runStart: number | null = null
-  for (let i = 0; i <= BUCKET_COUNT; i++) {
-    const active = i < BUCKET_COUNT && activeDaysByBucket[i].size >= minHits
-    if (active && runStart === null) {
-      runStart = i * BUCKET_MINS
-    } else if (!active && runStart !== null) {
-      const runEnd = i * BUCKET_MINS
-      if (runEnd - runStart >= 30) {
-        const label =
-          runStart < 12 * 60
-            ? 'Typical morning activity'
-            : runStart < 17 * 60
-              ? 'Typical afternoon activity'
-              : 'Typical evening activity'
-        windows.push({ startMinute: runStart, endMinute: runEnd, label })
-      }
-      runStart = null
-    }
-  }
-  return windows
+  return activityWindows(allActiveDays.size, activeDaysByBucket.map((days) => days.size))
 }
 
 export function layoutDayEvents(raw: RawInterval[]): CalendarEventBlock[] {
@@ -493,43 +405,7 @@ export function layoutDayEvents(raw: RawInterval[]): CalendarEventBlock[] {
     return b.endSec - a.endSec
   })
 
-  const positioned: CalendarEventBlock[] = []
-  let cluster: RawInterval[] = []
-  let clusterMaxEnd = -1
-
-  const flushCluster = () => {
-    if (cluster.length === 0) return
-    const laneEnds: number[] = []
-    const assigned: { item: RawInterval; lane: number }[] = []
-
-    for (const item of cluster) {
-      let lane = laneEnds.findIndex((end) => end <= item.startSec)
-      if (lane === -1) {
-        lane = laneEnds.length
-        laneEnds.push(item.endSec)
-      } else {
-        laneEnds[lane] = item.endSec
-      }
-      assigned.push({ item, lane })
-    }
-
-    const laneCount = Math.max(1, laneEnds.length)
-    for (const { item, lane } of assigned) {
-      positioned.push({ ...item, lane, laneCount })
-    }
-    cluster = []
-    clusterMaxEnd = -1
-  }
-
-  for (const item of sorted) {
-    if (cluster.length > 0 && item.startSec >= clusterMaxEnd) {
-      flushCluster()
-    }
-    cluster.push(item)
-    clusterMaxEnd = Math.max(clusterMaxEnd, item.endSec)
-  }
-  flushCluster()
-  return positioned
+  return positionEvents(sorted)
 }
 
 export function buildCalendarTimeline(input: CalendarBuildInput): CalendarBuildResult {
@@ -680,7 +556,7 @@ export function buildCalendarTimeline(input: CalendarBuildInput): CalendarBuildR
     recordedMealCenters.push(startSec)
 
     const d = new Date(startSec * 1000)
-    const fallbackTitle = mealBucketLabel(d.getHours() * 60 + d.getMinutes()).label
+    const fallbackTitle = mealBucketLabel(d.getHours() * 60 + d.getMinutes())
     const title = (m.summary || m.note || fallbackTitle).trim()
     const macroBits: string[] = []
     if (m.calories_kcal != null) macroBits.push(`${m.calories_kcal} kcal`)
@@ -715,7 +591,7 @@ export function buildCalendarTimeline(input: CalendarBuildInput): CalendarBuildR
     recordedMealCenters.push(startSec)
 
     const d = new Date(startSec * 1000)
-    const fallbackTitle = mealBucketLabel(d.getHours() * 60 + d.getMinutes()).label
+    const fallbackTitle = mealBucketLabel(d.getHours() * 60 + d.getMinutes())
     recorded.push({
       id: `meal-pending-${pm.external_id}`,
       kind: 'eating',
@@ -739,28 +615,7 @@ export function buildCalendarTimeline(input: CalendarBuildInput): CalendarBuildR
     for (const day of visibleDays) {
       // Estimated sleep
       if (sleepPattern) {
-        const spans: { startSec: number; endSec: number }[] = []
-        if (sleepPattern.startMinute > sleepPattern.endMinute) {
-          // Overnight wrap: morning wake segment [00:00 -> wake] and evening bedtime [bed -> 24:00]
-          if (sleepPattern.endMinute > 0) {
-            spans.push({
-              startSec: day.startSec,
-              endSec: day.startSec + sleepPattern.endMinute * 60,
-            })
-          }
-          if (sleepPattern.startMinute < 1440) {
-            spans.push({
-              startSec: day.startSec + sleepPattern.startMinute * 60,
-              endSec: day.endSec,
-            })
-          }
-        } else if (sleepPattern.endMinute > sleepPattern.startMinute) {
-          spans.push({
-            startSec: day.startSec + sleepPattern.startMinute * 60,
-            endSec: day.startSec + sleepPattern.endMinute * 60,
-          })
-        }
-
+        const spans = sleepSpans(day, sleepPattern.startMinute, sleepPattern.endMinute)
         const windowText = `${formatMinutesClock(sleepPattern.startMinute)} - ${formatMinutesClock(sleepPattern.endMinute)}`
         for (let idx = 0; idx < spans.length; idx++) {
           const pieces = subtractIntervals(spans[idx].startSec, spans[idx].endSec, recordedSleepSpans)

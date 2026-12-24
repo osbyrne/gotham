@@ -11,3 +11,9 @@ The app uses the same workspace as Gotham by default. Changes to tasks, commitme
 The native window uses Blood’s UI package. It starts the bundled Rust executable with `desktop-stdio` and exchanges one JSON request and reply per line. The UI polls the pipe without waiting on the worker. Requests are serialized. Quit closes the worker. SQLite, migrations, policy enforcement, account credentials and network requests stay in Rust.
 
 This client can sync connected accounts. Use the existing app for account setup and disconnect, recording, pairing and menu bar controls. Sleep, meals and calendar history are read-only here. The Blood window does not start a listener, register for login or replace the existing app.
+
+## Mobile and Chrome
+
+[Calendar and sleep calculations](shared/calendar.blood) and [domain rules](shared/domains.blood) compile to WebAssembly, then Binaryen converts that module to plain JavaScript for the NitroUI runtime and Chrome service worker. The TypeScript adapter owns the temporary buffers. Dates are converted to local minutes by the host. The extension passes only the normalized hostname and exclusions into Blood.
+
+Run `scripts/blood.sh shared` in the Nix shell to regenerate [runtime.generated.js](runtime.generated.js). Commit the generated module with source changes so mobile and extension builds can run without the Blood compiler. Update [the declarations](runtime.generated.d.ts) when changing exported signatures. Run `bun test blood/shared.test.ts extension mobile/src` to exercise the shipped code.

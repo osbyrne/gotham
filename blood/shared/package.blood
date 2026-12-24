@@ -1,0 +1,5 @@
+Package {
+    name: "shared"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["inWindow", "mealBucket", "mealPatterns", "positionEvents", "uncovered", "sleepSpans", "activityWindows", "validDomain", "sampleAllowed"] }
+}
