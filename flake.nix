@@ -51,6 +51,10 @@
         );
     in
     {
+      packages.aarch64-darwin.default =
+        nixpkgs.legacyPackages.aarch64-darwin.callPackage ./blood/desktop
+          { };
+
       checks = forAllSystems (
         {
           system,
@@ -67,6 +71,11 @@
               ;
             src = self;
             includeNodeModulesHooks = false;
+          };
+        }
+        // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
+          gotham-nix-updates = pkgs.callPackage ./blood/desktop/check-updates.nix {
+            app = self.packages.${system}.default;
           };
         }
       );
