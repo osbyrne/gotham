@@ -1,0 +1,70 @@
+namespace gotham
+
+fn worker() -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+    let path = std.sys.Process.self_path()?
+    let dir = std.path.parent(path) ?? "."
+    let cmd = std.sys.command(std.path.join(dir, "gotham"))
+    std.sys.arg(mut cmd, "desktop-stdio")
+    std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
+}
+
+// One outstanding command keeps responses ordered, even across a slow connector sync.
+fn pump(mut s: State, mut child: std.sys.IoChild, mut buffer: std.bytes.Bytes) -> bool fails { std.sys.IoError } {
+    if !s.outgoing.is_empty() {
+        child.write_all(s.outgoing)?
+        s.outgoing = ""
+    }
+    if !s.busy { return false }
+    for _ in 0..64u64 {
+        let n = try { child.read_stdout_within(mut buffer, 0u64)? } catch {
+            std.sys.IoError { kind: .TimedOut, .. } => return false
+            e => fail e
+        }
+        if n == 0 { fail std.sys.io(.BrokenPipe, "gotham") }
+        if buffer.byte(buffer.len() - 1) == 10u8 {
+            let reply = std.json.decode_value_bytes(buffer.view_of(), 128) ?? std.json.Value.Null
+            buffer.clear()
+            receive(mut s, reply)
+            return true
+        }
+    }
+    false
+}
+
+fn window(mut child: std.sys.IoChild) -> u8 needs { ui.WindowHost, std.sys.Clock } {
+    let sh = ui.Window.open(1080.0, 740.0, "Gotham", .Dark, .Standard {})
+    if !sh.is_open() { return 2u8 }
+    defer sh.close()
+    let w = ui.Scene.new<Msg>(1080.0, 740.0)
+    let s = State { now: std.time.wall_ns() / 1000000000 }
+    let buffer = std.bytes.Bytes.new()
+    let ev = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 })
+    refresh(mut s)
+    loop {
+        if s.busy {
+            let changed = pump(mut s, mut child, mut buffer) ?? {
+                s.error = "Gotham stopped responding. Reopen the app."
+                s.busy = false
+                true
+            }
+            if changed { w.invalidate() }
+        }
+        let kind = w.step_host_with(s, mut sh, draw)
+        let active = w.wants_frame()
+        if !(kind is .Idle) || sh.has_pending_submit() || sh.needs_active_disarm(active) {
+            let _ = sh.present(mut w, kind, active)
+        }
+        let events = std.buf.slice_mut<ui.engine.HostEvent>(mut ev, 0, 32)
+        if !sh.poll_inputs_with(if s.busy || active { 16u64 } else { 250u64 }, mut events, mut w, mut s, ui.OutlineText {}, draw, update) { break }
+    }
+    0u8
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost } {
+        let child = worker() ?? { std.sys.Stdio.eprintln("Could not start the Gotham worker."); return 1u8 }
+        let code = window(mut child)
+        child.abort()
+        code
+    }
+}

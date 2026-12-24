@@ -21,3 +21,4 @@
 /mobile/Modules/*/.cxx/
 /mobile/Modules/*/build/
 /mobile/Modules/*/nitrogen/generated/
+/blood/**/.blood/

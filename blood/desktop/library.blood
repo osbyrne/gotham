@@ -1,0 +1,160 @@
+namespace gotham
+
+fn event_list(mut v: ui.View<Msg>, p: Ink, s: State, key: str) {
+    let list = rows(s.data, key)
+    section(mut v, p, "Events", list.len())
+    for item in list {
+        let id = number(item, "id")
+        let name = "event${id}"
+        v.col(name, ui.Box { gap: 7.0 }) { mut v =>
+            v.row("source", ui.Box { gap: 10.0, align: .Center }) { mut v =>
+                v.text("id", "#${id}", p.hint)
+                v.text("origin", field(item, "source"), p.heading)
+                v.text("kind", field(item, "kind"), p.hint)
+                v.space()
+                v.text("date", stamp(number(item, "occurred_at")), p.hint)
+                button(mut v, p, if s.expanded == name { "Hide" } else { "Details" }, .Expand(name.clone()))
+            }
+            body(mut v, p, "title", field(item, "title"))
+            if s.expanded == name {
+                body(mut v, p, "text", field(item, "body"))
+                body(mut v, p, "payload", field(item, "payload"))
+            }
+            line(mut v, p, "line")
+        }
+    }
+}
+
+fn events(mut v: ui.View<Msg>, p: Ink, s: State) {
+    v.row("filters", ui.Box { gap: 10.0, align: .End }) { mut v =>
+        if s.page == .Events {
+            input(mut v, p, s, 0, "Full-text search")
+            input(mut v, p, s, 1, "Source")
+            input(mut v, p, s, 2, "Kind")
+            button(mut v, p, "Search", .Submit)
+            button(mut v, p, "SQL", .Go(.Sql))
+        } else {
+            input(mut v, p, s, 0, "Query")
+            button(mut v, p, "Run", .Submit)
+            button(mut v, p, "Search events", .Go(.Events))
+        }
+    }
+    if s.page == .Events { event_list(mut v, p, s, "events"); return }
+    let list = rows(s.data, "rows")
+    let columns = rows(s.data, "columns")
+    section(mut v, p, "Results", list.len())
+    if field(s.data, "truncated") == "true" { v.text("limit", "Showing the first 100 rows.", p.hint) }
+    for i in 0..list.len() {
+        let text = ""
+        for j in 0..columns.len() {
+            if j > 0 { text.push("     ·     ") }
+            text.push(display(columns[j]))
+            text.push("  ")
+            let cell = list[i].at(j) ?? std.json.Value.Null
+            text.push(if cell is .Null { "null" } else { display(cell) })
+        }
+        body(mut v, p, "result${i}", text)
+        line(mut v, p, "l${i}")
+    }
+}
+
+fn edges(mut v: ui.View<Msg>, p: Ink, s: State, outgoing: bool) {
+    let list = rows(s.data, if outgoing { "outgoing_edges" } else { "incoming_edges" })
+    section(mut v, p, if outgoing { "Outgoing" } else { "Incoming" }, list.len())
+    for edge in list {
+        let relation = field(edge, "relation")
+        let id = number(edge, if outgoing { "to_entity_id" } else { "from_entity_id" })
+        let name = field(edge, if outgoing { "to_name" } else { "from_name" })
+        v.row("edge${number(edge, "id")}", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            v.text("relation", relation, p.hint)
+            button(mut v, p, "#${id}  ${name}", .Dossier(id))
+        }
+    }
+}
+
+fn ontology(mut v: ui.View<Msg>, p: Ink, s: State) {
+    if s.page == .Dossier {
+        let entity = get(s.data, "entity")
+        v.row("who", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+            button(mut v, p, "All entities", .Go(.Ontology))
+            v.text("id", "#${s.entity}", p.hint)
+            v.text("name", field(entity, "name"), p.heading)
+            v.text("kind", field(entity, "kind"), p.hint)
+        }
+        body(mut v, p, "summary", field(entity, "summary"))
+        v.row("link", ui.Box { gap: 8.0, align: .End }) { mut v =>
+            input(mut v, p, s, 0, "Target entity number")
+            input(mut v, p, s, 1, "Relationship")
+            button(mut v, p, "Link", .Submit)
+        }
+        edges(mut v, p, s, true)
+        edges(mut v, p, s, false)
+        commitments(mut v, p, s.data)
+        event_list(mut v, p, s, "recent_events")
+        return
+    }
+    v.row("lookup", ui.Box { gap: 8.0, align: .End }) { mut v =>
+        input(mut v, p, s, 0, "Find an entity")
+        button(mut v, p, "Search", .Refresh)
+        button(mut v, p, "Add or update", .Expand("edit"))
+    }
+    if s.expanded == "edit" {
+        v.row("kinds", ui.Box { gap: 4.0 }) { mut v =>
+            for i in 0..KINDS.len() {
+                v.button_box(KINDS[i], KINDS[i], .Hug, .Fixed(30.0), if i == s.kind { p.selected } else { p.button }, .PickKind(i))
+            }
+        }
+        v.row("edit", ui.Box { gap: 8.0, align: .End }) { mut v =>
+            input(mut v, p, s, 1, "Name")
+            input(mut v, p, s, 2, "Summary")
+            button(mut v, p, "Save", .Submit)
+        }
+    }
+    let entities = rows(s.data, "entities")
+    section(mut v, p, "Entities", entities.len())
+    for item in entities {
+        let id = number(item, "id")
+        let count = number(item, "event_count")
+        v.col("entity${id}", ui.Box { gap: 8.0 }) { mut v =>
+            v.row("main", ui.Box { gap: 10.0, align: .Center }) { mut v =>
+                v.text("id", "#${id}", p.hint)
+                v.text_box("name", field(item, "name"), .Fill, .Hug, p.heading)
+                v.text("kind", field(item, "kind"), p.hint)
+                v.text("count", "${count} events", p.hint)
+                button(mut v, p, "Open", .Dossier(id))
+            }
+            if !s.compact { body(mut v, p, "summary", field(item, "summary")) }
+            line(mut v, p, "line")
+        }
+    }
+}
+
+fn connectors(mut v: ui.View<Msg>, p: Ink, s: State) {
+    body(mut v, p, "help", "Manage access in Gotham’s account settings. Connected sources can sync here.")
+    for item in rows(s.data, "providers") {
+        let provider = field(item, "provider")
+        let count = number(item, "event_count")
+        v.col(provider, ui.Box { gap: 6.0 }) { mut v =>
+            v.row("label", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+                v.text("name", field(item, "name"), p.heading)
+                v.text("status", field(item, "status"), p.hint)
+                v.text("account", field(item, "account_label"), p.hint)
+                v.space()
+                v.text("count", "${count} events", p.hint)
+                if field(item, "connected") == "true" {
+                    button(mut v, p, "Sync", .Write("connectors", "{\"op\":\"sync\",\"provider\":${quote(provider)}}"))
+                }
+            }
+            body(mut v, p, "description", field(item, "subtitle"))
+            body(mut v, p, "error", field(item, "last_error"))
+            line(mut v, p, "line")
+        }
+    }
+    let local = rows(s.data, "local_sync_state")
+    section(mut v, p, "Local sources", local.len())
+    for item in local {
+        let source = field(item, "source")
+        let last = stamp(number(item, "last_synced_at"))
+        body(mut v, p, source, "${source}   ·   ${last}")
+    }
+}

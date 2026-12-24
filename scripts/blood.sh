@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+root=$PWD
+version=0.0.22
+if [ "$(uname -sm)" != "Darwin arm64" ]; then
+  echo "The Blood desktop build currently targets Apple Silicon macOS." >&2
+  exit 1
+fi
+sdk="$root/target/blood-$version"
+if [ ! -x "$sdk/blood" ]; then
+  mkdir -p target
+  tmp=$(mktemp -d "$root/target/blood.XXXXXX")
+  archive="blood-$version-macos-arm64.tar.gz"
+  curl -fsSL "https://github.com/anomalyco/blood/releases/download/v$version/$archive" -o "$tmp/$archive"
+  (cd "$tmp" && echo "c25990eff1787df0a1be04a66173f5f46c32d0c9c90766ec3b28a70d6f17d5c4  $archive" | shasum -a 256 -c - && tar -xzf "$archive" && unlink "$archive")
+  mv "$tmp" "$sdk"
+fi
+export PATH="$sdk:$PATH"
+export BLOOD_CC=/usr/bin/clang
+export SDKROOT=$(/usr/bin/xcrun --sdk macosx --show-sdk-path)
+case "${1:-run}" in
+  test) cd blood/desktop; exec blood test ;;
+  build|run) ;;
+  *) echo "Usage: scripts/blood.sh [build|run|test]" >&2; exit 1 ;;
+esac
+cargo build --locked --release --bin gotham
+app="$root/target/release/Gotham Blood.app"
+bin="$app/Contents/MacOS"
+mkdir -p "$bin" "$app/Contents/Resources"
+cp blood/desktop/Info.plist "$app/Contents/"
+cp src-tauri/icons/icon.icns "$app/Contents/Resources/"
+cp target/release/gotham "$bin/gotham"
+(cd blood/desktop && blood build -o "$bin/gotham-blood")
+for exe in "$bin/gotham" "$bin/gotham-blood"; do
+  iconv=$(otool -L "$exe" | awk '/nix\/store.*libiconv\.2\.dylib/ {print $1}')
+  if [ -n "$iconv" ]; then
+    install_name_tool -change "$iconv" /usr/lib/libiconv.2.dylib "$exe"
+  fi
+  codesign --force --sign - "$exe"
+done
+codesign --force --sign - "$app"
+codesign --verify --deep --strict "$app"
+if [ "${1:-run}" = run ]; then
+  exec "$bin/gotham-blood"
+fi

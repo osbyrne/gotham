@@ -1,5 +1,7 @@
 # Gotham
 
+[Native Blood app and build instructions](blood/README.md)
+
 Gotham helps me choose what deserves my attention and keep several projects moving in parallel. Its first screen answers “What’s the next decision to make or thing to do?”
 
 ## Fast iteration on macOS

@@ -1,0 +1,65 @@
+namespace gotham
+
+test "navigation opens the plan through the native scene" {
+    let w = ui.Scene.open<Msg>(128, 1080.0, 740.0)
+    let sh = ui.FakeShell {}
+    let s = State {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    w.input_with(mut s, .Activate { id: ui.key("root").child("rail").child("Plan") }, draw, update)
+    assert s.page == .Plan
+    assert s.busy
+    assert s.outgoing == "{\"api\":\"plan\",\"input\":{\"op\":\"read\"}}\n"
+}
+
+test "a rejected save preserves the draft and a successful save reloads once" {
+    let s = State {}
+    let draft = "Call \"Sam\" about the café\nbefore Friday"
+    reduce(mut s, .Edit(0, draft.clone()))
+    reduce(mut s, .Submit)
+    let sent = std.json.decode<std.json.Value>(s.outgoing)?
+    assert field(get(sent, "input"), "statement") == draft
+    reduce(mut s, .Go(.Settings))
+    assert s.page == .Inbox
+    receive(mut s, std.json.decode<std.json.Value>("{\"error\":\"retry\"}")?)
+    assert !s.busy && s.error == "retry" && s.fields[0] == draft
+    reduce(mut s, .Submit)
+    receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"commitment_id\":3}}")?)
+    assert s.busy && !s.reload && s.fields[0].is_empty()
+    assert s.outgoing.contains("overview")
+    receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"commitments\":[]}}")?)
+    assert !s.busy && s.error.is_empty()
+}
+
+test "plan actions carry the revision that was displayed" {
+    let s = State { page: .Plan }
+    receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"plan\":{\"revision\":28}}}")?)
+    reduce(mut s, .Task(13, "start"))
+    let input = get(std.json.decode<std.json.Value>(s.outgoing)?, "input")
+    assert number(input, "revision") == 28
+    assert number(input, "id") == 13 && field(input, "action") == "start"
+}
+
+test "search filters, calendar bounds and journal durations" {
+    let s = State { now: 1800000000 }
+    navigate(mut s, .Events)
+    let search = get(std.json.decode<std.json.Value>(s.outgoing)?, "input")
+    assert get(search, "source") is .Null
+    navigate(mut s, .Calendar)
+    let range = get(std.json.decode<std.json.Value>(s.outgoing)?, "input")
+    assert number(range, "end") - number(range, "start") == 604800
+    assert duration(59) == "59m" && duration(480) == "8h 0m"
+}
+
+test "all sections render both empty and populated results" {
+    let data = std.json.decode<std.json.Value>("{\"events\":[{\"id\":1,\"body\":\"Text\"}],\"tasks\":[{\"id\":1,\"title\":\"Review\"}],\"entities\":[{\"id\":1,\"name\":\"Ada\"}],\"rows\":[[1]],\"columns\":[\"id\"],\"providers\":[{\"provider\":\"test\"}],\"entries\":[{\"id\":1}],\"meals\":[{\"id\":1}],\"sleep_sessions\":[{\"id\":1}],\"proposed\":[{\"id\":1}],\"commitments\":[{\"id\":1}],\"reports\":[{\"id\":1}]}")?
+    for page in [Page.Inbox, Page.Plan, Page.Events, Page.Sql, Page.Ontology, Page.Dossier, Page.Calendar, Page.Sleep, Page.Meals, Page.Connectors, Page.Settings] {
+        let w = ui.Scene.open<Msg>(128, 900.0, 660.0)
+        let sh = ui.FakeShell {}
+        let s = State { page }
+        let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+        s.data = data.clone()
+        s.dark = false
+        w.invalidate()
+        let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    }
+}

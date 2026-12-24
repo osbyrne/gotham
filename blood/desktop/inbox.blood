@@ -1,0 +1,136 @@
+namespace gotham
+
+fn commitments(mut v: ui.View<Msg>, p: Ink, data: std.json.Value) {
+    let list = rows(data, "commitments")
+    section(mut v, p, "Commitments", list.len())
+    for item in list {
+        let id = number(item, "id")
+        let status = field(item, "status")
+        v.col("commitment${id}", ui.Box { gap: 7.0 }) { mut v =>
+            body(mut v, p, "statement", field(item, "statement"))
+            v.row("actions", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                v.text("direction", field(item, "direction"), p.hint)
+                v.text("due", stamp(number(item, "due_at")), p.hint)
+                v.space()
+                if status == "open" {
+                    button(mut v, p, "Done", .Write("intel", "{\"op\":\"update_commitment\",\"id\":${id},\"status\":\"done\"}"))
+                    button(mut v, p, "Cancel commitment", .Write("intel", "{\"op\":\"update_commitment\",\"id\":${id},\"status\":\"cancelled\"}"))
+                } else { v.text("status", status, p.hint) }
+            }
+            line(mut v, p, "line")
+        }
+    }
+}
+
+fn decisions(mut v: ui.View<Msg>, p: Ink, s: State, pending: bool) {
+    let list = rows(s.data, if pending { "proposed" } else { "recent_decisions" })
+    let count = 0u64
+    for d in list { if pending || field(d, "status") != "proposed" { count += 1 } }
+    section(mut v, p, if pending { "Proposed decisions" } else { "Recent decisions" }, count)
+    if pending && count == 0 { v.text("empty", "No decisions waiting for approval.", p.hint) }
+    for d in list {
+        let status = field(d, "status")
+        if !pending && status == "proposed" { continue }
+        let id = number(d, "id")
+        let key = "decision${id}"
+        v.col(key, ui.Box { gap: 8.0 }) { mut v =>
+            v.row("header", ui.Box { gap: 10.0, align: .Center }) { mut v =>
+                v.text("action", field(d, "action_type"), p.heading)
+                v.text("status", status, p.hint)
+                v.space()
+                button(mut v, p, if s.expanded == key { "Close" } else { "Review" }, .Expand(key.clone()))
+            }
+            body(mut v, p, "why", field(d, "rationale"))
+            if s.expanded == key {
+                body(mut v, p, "args", field(d, "args"))
+                body(mut v, p, "feedback", field(d, "feedback"))
+                let evidence = field(d, "evidence_event_ids")
+                if evidence != "[]" { body(mut v, p, "refs", "Evidence events  ${evidence}") }
+                if pending || (status == "executed" && !(get(d, "undo") is .Null)) {
+                    input(mut v, p, s, 4, "Optional feedback")
+                    let feedback = optional(s.fields[4])
+                    v.row("actions", ui.Box { gap: 8.0 }) { mut v =>
+                        if pending {
+                            button(mut v, p, "Approve", .Write("intel", "{\"op\":\"approve_decision\",\"id\":${id},\"feedback\":${feedback}}"))
+                            button(mut v, p, "Reject", .Write("intel", "{\"op\":\"reject_decision\",\"id\":${id},\"feedback\":${feedback}}"))
+                        } else {
+                            button(mut v, p, "Undo", .Write("intel", "{\"op\":\"undo_decision\",\"id\":${id},\"feedback\":${feedback}}"))
+                        }
+                    }
+                }
+            }
+            line(mut v, p, "line")
+        }
+    }
+}
+
+fn inbox(mut v: ui.View<Msg>, p: Ink, s: State) {
+    let stats = get(s.data, "stats")
+    let total = number(stats, "total")
+    let latest = stamp(number(stats, "latest"))
+    v.row("actions", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        v.text("total", "${total} events", p.heading)
+        v.text("time", latest, p.hint)
+        v.space()
+        button(mut v, p, "Sync local data", .Write("intel", "{\"op\":\"sync\",\"source\":\"all\",\"bootstrap_ontology\":true}"))
+        button(mut v, p, "Create weekly brief", .Write("intel", "{\"op\":\"brief\",\"period_days\":7,\"persist\":true}"))
+    }
+    line(mut v, p, "top")
+    decisions(mut v, p, s, true)
+    v.row("compose", ui.Box { gap: 10.0, align: .End }) { mut v =>
+        input(mut v, p, s, 0, "New commitment")
+        button(mut v, p, "Add", .Submit)
+    }
+    commitments(mut v, p, s.data)
+    let reports = rows(s.data, "reports")
+    section(mut v, p, "Briefs", reports.len())
+    for report in reports {
+        let id = number(report, "id")
+        let key = "brief${id}"
+        v.col(key, ui.Box { gap: 8.0 }) { mut v =>
+            v.row("head", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+                button(mut v, p, field(report, "title"), .Expand(key.clone()))
+                v.text("date", stamp(number(report, "created_at")), p.hint)
+            }
+            if s.expanded == key { body(mut v, p, "summary", field(report, "summary_md")) }
+        }
+    }
+    decisions(mut v, p, s, false)
+}
+
+fn plan(mut v: ui.View<Msg>, p: Ink, s: State) {
+    v.row("compose", ui.Box { gap: 10.0, align: .End }) { mut v =>
+        input(mut v, p, s, 0, "New task")
+        input(mut v, p, s, 1, "Project")
+        input(mut v, p, s, 2, "Minutes")
+        button(mut v, p, "Add", .Submit)
+    }
+    let tasks = rows(s.data, "tasks")
+    section(mut v, p, "Tasks", tasks.len())
+    for item in tasks {
+        let id = number(item, "id")
+        let minutes = number(item, "minutes")
+        let project = field(item, "project")
+        let done = !(get(item, "done") is .Null)
+        v.col("task${id}", ui.Box { gap: 7.0 }) { mut v =>
+            body(mut v, p, "title", field(item, "title"))
+            v.row("actions", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                v.text("meta", "${project}   ·   ${minutes} min", p.hint)
+                v.space()
+                if done || number(item, "later") == 1 {
+                    v.text("status", if done { "Completed" } else { "Deferred" }, p.hint)
+                    button(mut v, p, "Restore", .Task(id, "restore"))
+                } else if number(item, "paused") == 1 {
+                    v.text("paused", "Project paused", p.hint)
+                } else {
+                    if get(item, "started") is .Null { button(mut v, p, "Start", .Task(id, "start")) }
+                    else { button(mut v, p, "Pause", .Task(id, "pause")) }
+                    button(mut v, p, "Later", .Task(id, "later"))
+                    if number(item, "decision") == 0 { button(mut v, p, "Done", .Task(id, "done")) }
+                }
+            }
+            if !done && !s.compact { body(mut v, p, "reason", field(item, "reason")) }
+            line(mut v, p, "line")
+        }
+    }
+}

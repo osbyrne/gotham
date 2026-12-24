@@ -1,0 +1,147 @@
+namespace gotham
+
+struct Ink {
+    theme: ui.Theme
+    title: ui.StyleId
+    heading: ui.StyleId
+    text: ui.StyleId
+    hint: ui.StyleId
+    button: ui.StyleId
+    selected: ui.StyleId
+    input: ui.StyleId
+    line: ui.StyleId
+    gap: f32
+    width: u64
+}
+
+fn ink(mut v: ui.View<Msg>, s: State) -> Ink {
+    let t = if s.dark { ui.Theme.dark() } else { ui.Theme.light() }
+    let base = ui.Style { color: .Some(t.text), font: ui.Font.sized(14.0, 0u8) }
+    let button = ui.Style {
+        bg: .Some(t.surface), hover_bg: .Some(t.border), pressed_bg: .Some(t.subtle)
+        radius: 7.0, pad: ui.Insets.xy(11.0, 6.0), color: .Some(t.text)
+        font: ui.Font.sized(13.0, ui.FACE_MEDIUM)
+    }
+    let avail = v.width() - if s.sidebar { 260.0 } else { 80.0 }
+    Ink {
+        theme: t.clone()
+        title: v.style(ui.Style { font: ui.Font.sized(26.0, ui.FACE_SEMIBOLD), ..base })
+        heading: v.style(ui.Style { font: ui.Font.sized(15.0, ui.FACE_SEMIBOLD), ..base })
+        text: v.style(base)
+        hint: v.style(ui.Style { color: .Some(t.muted), font: ui.Font.sized(13.0, 0u8) })
+        button: v.style(button)
+        selected: v.style(ui.Style { bg: .Some(t.text), color: .Some(t.bg), hover_bg: .Some(t.muted), ..button })
+        input: v.style(ui.Style { border: .Some(t.border), border_w: 1.0, radius: 7.0, pad: ui.Insets.xy(10.0, 6.0), bg: .Some(t.bg), ..base })
+        line: v.style(ui.Style { bg: .Some(t.border) })
+        gap: if s.compact { 6.0 } else { 13.0 }
+        width: (std.num.max(180.0, avail) / 8.0).to_u64()
+    }
+}
+
+fn button(mut v: ui.View<Msg>, p: Ink, label: str, move msg: Msg) {
+    v.button_box(label, label, .Hug, .Fixed(30.0), p.button, move msg)
+}
+fn input(mut v: ui.View<Msg>, p: Ink, s: State, index: u64, label: str) {
+    v.col(label, ui.Box { gap: 5.0 }) { mut v =>
+        v.text("label", label, p.hint)
+        v.field("value", label, s.fields[index], ui.FieldSpec { style: p.input }, |move text| .Edit(index, move text))
+    }
+}
+fn line(mut v: ui.View<Msg>, p: Ink, key: str) {
+    v.rect(key, ui.Box { h: .Fixed(1.0), style: p.line })
+}
+fn body(mut v: ui.View<Msg>, p: Ink, key: str, text: str) {
+    if text.is_empty() { return }
+    v.col(key, ui.Box { gap: 3.0 }) { mut v =>
+        let i = 0u64
+        for part in text.lines() {
+            let start = 0u64
+            while start < part.len() {
+                let end = part.floor_char_boundary(std.num.min(start + p.width, part.len()))
+                if end < part.len() {
+                    let j = end
+                    while j > start + p.width / 2 && part.byte(j - 1) != 32u8 { j -= 1 }
+                    if j > start + p.width / 2 { end = j }
+                }
+                v.text_box("l${i}", part[start..end], .Fill, .Hug, p.text)
+                start = end
+                i += 1
+            }
+        }
+    }
+}
+
+fn stamp(sec: u64) -> str {
+    if sec == 0 || sec > 9223372036u64 { return "" }
+    let time = std.time.Timestamp { ns: sec.to_i64() * 1000000000 }
+    std.time.format_civil(std.time.utc(time), "%b %d, %H:%M UTC")
+
+}
+
+fn rows(data: std.json.Value, key: str) -> Vec<std.json.Value> {
+    let result: Vec<std.json.Value> = []
+    let value = get(data, key)
+    if value is .List { items } {
+        for i in 0..items.len() { result.push(items.get(i).clone()) }
+    }
+    result
+}
+
+fn section(mut v: ui.View<Msg>, p: Ink, title: str, count: u64) {
+    v.row(title, ui.Box { gap: 10.0, align: .Center, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+        v.text("label", title, p.heading)
+        v.text("count", "${count}", p.hint)
+    }
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    let p = ink(mut v, s)
+    let root = v.style(ui.Style { bg: .Some(p.theme.bg) })
+    let rail = v.style(ui.Style { bg: .Some(p.theme.surface) })
+    v.row("root", ui.Box { h: .Fill, style: root }) { mut v =>
+        v.key(.Char { ch: 'r' }, ui.Mods { cmd: true }, .Refresh)
+        v.key(.Char { ch: 'b' }, ui.Mods { ctrl: true }, .Sidebar)
+        if s.sidebar {
+            v.col("rail", ui.Box { w: .Fixed(184.0), h: .Fill, pad: ui.Insets.xy(16.0, 42.0), gap: 6.0, style: rail }) { mut v =>
+                v.col("brand", ui.Box { pad: ui.Insets.xy(10.0, 14.0) }) { mut v =>
+                    v.text("name", "Gotham", p.heading)
+                }
+                for page in NAV {
+                    if page == .Settings { v.space() }
+                    if page == .Calendar || page == .Connectors { line(mut v, p, "before${heading(page)}") }
+                    let active = s.page == page || (page == .Events && s.page == .Sql) || (page == .Ontology && s.page == .Dossier)
+                    let label = heading(page)
+                    v.button_box(label, label, .Fill, .Fixed(34.0), if active { p.selected } else { p.button }, .Go(page))
+                }
+            }
+        }
+        v.col("main", ui.Box { h: .Fill, gap: 18.0, pad: ui.Insets.xy(32.0, 40.0) }) { mut v =>
+            v.row("bar", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+                button(mut v, p, if s.sidebar { "‹" } else { "›" }, .Sidebar)
+                v.text("title", heading(s.page), p.title)
+                v.space()
+                if s.busy { v.text("loading", "Working…", p.hint) }
+                if s.page != .Settings { button(mut v, p, "Refresh", .Refresh) }
+            }
+            if !s.error.is_empty() { body(mut v, p, "error", s.error) }
+            v.scroll(heading(s.page), ui.Box { h: .Fill, gap: p.gap }) { mut v =>
+                match s.page {
+                    .Inbox => inbox(mut v, p, s)
+                    .Plan => plan(mut v, p, s)
+                    .Events | .Sql => events(mut v, p, s)
+                    .Ontology | .Dossier => ontology(mut v, p, s)
+                    .Calendar => calendar(mut v, p, s)
+                    .Sleep | .Meals => journal(mut v, p, s)
+                    .Connectors => connectors(mut v, p, s)
+                    .Settings => {
+                        v.text("look", "Appearance", p.heading)
+                        button(mut v, p, if s.dark { "Use light mode" } else { "Use dark mode" }, .Theme)
+                        button(mut v, p, if s.compact { "Use comfortable spacing" } else { "Use compact spacing" }, .Density)
+                        body(mut v, p, "keys", "Control B toggles the sidebar. Command R refreshes this view.")
+                        body(mut v, p, "local", "This window uses your local Gotham workspace. Manage recording, pairing and account access in the menu bar app.")
+                    }
+                }
+            }
+        }
+    }
+}

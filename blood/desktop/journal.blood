@@ -1,0 +1,99 @@
+namespace gotham
+
+fn duration(minutes: u64) -> str {
+    if minutes < 60 { "${minutes}m" } else { "${minutes / 60}h ${minutes % 60}m" }
+}
+
+fn calendar(mut v: ui.View<Msg>, p: Ink, s: State) {
+    let start = s.now - 259200 + s.offset * 86400
+    let first = stamp(start.to_u64())
+    let last = stamp((start + 604800).to_u64())
+    v.row("range", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        button(mut v, p, "Previous", .Days(-7))
+        v.text("range", "${first}   –   ${last}", p.text)
+        button(mut v, p, "Next", .Days(7))
+    }
+    let focus = get(s.data, "active_focus")
+    if !(focus is .Null) {
+        v.text("focus", "In focus", p.heading)
+        body(mut v, p, "task", field(focus, "title"))
+    }
+    let entries = rows(s.data, "entries")
+    section(mut v, p, "Calendar entries", entries.len())
+    for item in entries {
+        let id = number(item, "id")
+        let begin = stamp(number(item, "start_ts"))
+        let end = stamp(number(item, "end_ts"))
+        v.col("entry${id}", ui.Box { gap: 7.0 }) { mut v =>
+            v.text("date", "${begin}   –   ${end}", p.hint)
+            body(mut v, p, "title", field(item, "title"))
+            v.text("category", field(item, "category"), p.hint)
+            body(mut v, p, "notes", field(item, "notes"))
+            line(mut v, p, "line")
+        }
+    }
+    let samples = rows(s.data, "browser_samples")
+    section(mut v, p, "Browser minutes", samples.len())
+    let hosts = Map.new<str, u64>()
+    for sample in samples {
+        let host = field(sample, "host")
+        let count = hosts.get(host) ?? 0u64
+        hosts.insert(host.clone(), count + 1)
+    }
+    for host in hosts.keys_view() {
+        let minutes = hosts.get(host) ?? 0u64
+        body(mut v, p, "site${host}", "${host}   ·   ${duration(minutes)}")
+    }
+}
+
+fn journal(mut v: ui.View<Msg>, p: Ink, s: State) {
+    if s.page == .Sleep {
+        let schedule = get(s.data, "sleep_schedule")
+        if number(schedule, "sample_count") > 0 {
+            let bed = field(schedule, "typical_bedtime")
+            let wake = field(schedule, "typical_wake_time")
+            let avg = duration(number(schedule, "avg_duration_minutes"))
+            v.text("typical", "Typical sleep   ·   ${bed} – ${wake}   ·   ${avg}", p.heading)
+        }
+        let sessions = rows(s.data, "sleep_sessions")
+        section(mut v, p, "Sleep sessions", sessions.len())
+        for item in sessions {
+            let id = number(item, "id")
+            let start = field(item, "started_at")
+            let end = field(item, "ended_at")
+            let bpm = field(item, "avg_breathing_bpm")
+            v.col("session${id}", ui.Box { gap: 6.0 }) { mut v =>
+                v.text("duration", duration(number(item, "duration_minutes")), p.heading)
+                v.text("time", "${start}   –   ${end}", p.hint)
+                if !bpm.is_empty() { v.text("bpm", "${bpm} breaths per minute", p.text) }
+                body(mut v, p, "notes", field(item, "notes"))
+                line(mut v, p, "line")
+            }
+        }
+    } else {
+        let totals = get(s.data, "today_nutrition")
+        let kcal = number(totals, "calories_kcal")
+        let protein = field(totals, "protein_g")
+        let carbs = field(totals, "carbs_g")
+        let fat = field(totals, "fat_g")
+        v.text("today", "Today   ·   ${kcal} kcal", p.heading)
+        v.text("totals", "Protein ${protein} g   ·   Carbs ${carbs} g   ·   Fat ${fat} g", p.hint)
+        let meals = rows(s.data, "meals")
+        section(mut v, p, "Recent meals", meals.len())
+        for item in meals {
+            let id = number(item, "id")
+            let energy = field(item, "calories_kcal")
+            v.col("meal${id}", ui.Box { gap: 6.0 }) { mut v =>
+                v.row("head", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                    v.text("date", field(item, "eaten_at"), p.hint)
+                    v.text("status", field(item, "status"), p.hint)
+                    if !energy.is_empty() { v.text("kcal", "${energy} kcal", p.heading) }
+                }
+                body(mut v, p, "summary", field(item, "summary"))
+                body(mut v, p, "note", field(item, "note"))
+                body(mut v, p, "error", field(item, "error"))
+                line(mut v, p, "line")
+            }
+        }
+    }
+}
