@@ -1,0 +1,28 @@
+namespace gotham
+
+fn updates(mut v: ui.View<Msg>, p: Ink, s: State) {
+    line(mut v, p, "divider")
+    v.text("updates", "Software updates", p.heading)
+    if s.busy {
+        body(mut v, p, "progress", if s.reply == .Install { "Downloading and verifying the update…" } else { "Checking for updates…" })
+        return
+    }
+    let current = field(s.data, "current")
+    let available = field(s.data, "available")
+    if field(s.data, "channel") == "nix" {
+        if field(s.data, "managed") == "true" {
+            body(mut v, p, "managed", "Nix App Store manages Gotham Blood ${current}.")
+            button(mut v, p, "Open Nix App Store updates", .Store)
+        } else {
+            body(mut v, p, "external", "Update Gotham Blood ${current} through the Nix profile or flake that installed it.")
+        }
+    } else if field(s.data, "channel") == "github" {
+        if available.is_empty() {
+            body(mut v, p, "latest", "Gotham Blood ${current} is up to date.")
+        } else {
+            body(mut v, p, "new", "Gotham Blood ${available} is available. You have ${current}.")
+            button(mut v, p, "Install ${available} and restart", .Install)
+        }
+    }
+    button(mut v, p, "Check for updates", .Check)
+}

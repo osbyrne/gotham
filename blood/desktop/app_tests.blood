@@ -89,3 +89,36 @@ test "time filters validate before sending and SQL presets stay read only" {
     assert number(input, "start_ts") == 1799395200
     for sql in PRESETS { assert sql.starts_with("SELECT ") }
 }
+
+test "only managed Nix installs can route to the store and never replace themselves" {
+    let s = State {}
+    navigate(mut s, .Settings)
+    assert !s.busy
+    reduce(mut s, .Check)
+    assert s.outgoing.contains("check")
+    receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"channel\":\"nix\",\"managed\":false}}")?)
+    reduce(mut s, .Store)
+    assert !s.busy
+    reduce(mut s, .Check)
+    receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"channel\":\"nix\",\"managed\":true}}")?)
+    reduce(mut s, .Install)
+    assert !s.busy
+    reduce(mut s, .Store)
+    assert s.busy && s.outgoing.contains("store")
+    receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"opened\":true}}")?)
+    assert !s.restart && field(s.data, "channel") == "nix"
+}
+
+test "direct updates need approval and only quit after a successful install" {
+    let s = State { page: .Settings }
+    reduce(mut s, .Check)
+    receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"channel\":\"github\",\"available\":\"1.2.3\"}}")?)
+    assert !s.busy && !s.restart
+    reduce(mut s, .Install)
+    assert s.busy && s.outgoing.contains("1.2.3")
+    receive(mut s, std.json.decode<std.json.Value>("{\"error\":\"Release changed\"}")?)
+    assert !s.restart && !s.error.is_empty()
+    reduce(mut s, .Install)
+    receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"restart\":true}}")?)
+    assert s.restart
+}

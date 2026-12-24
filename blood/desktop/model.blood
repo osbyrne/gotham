@@ -23,7 +23,7 @@ fn heading(page: Page) -> str {
 }
 
 @derive(Copy, Eq)
-enum Reply { Replace, Reload, Saved, Evidence, Sync }
+enum Reply { Replace, Reload, Saved, Evidence, Sync, Install, Store }
 
 const DIRECTIONS: [str; 3] = ["outbound", "inbound", "mutual"]
 const PERIODS: [i64; 3] = [1, 7, 30]
@@ -37,7 +37,7 @@ const PRESETS: [str; 4] = [
 enum Msg {
     Go(Page), Refresh, Edit(u64, str), Submit, PickKind(u64), Dossier(u64),
     Direction(u64), Period(i64), Evidence(str), Sync(str, str), Preset(u64),
-    Write(str, str), Task(u64, str), Expand(str), Days(i64), Theme, Density, Sidebar
+    Write(str, str), Task(u64, str), Expand(str), Days(i64), Check, Store, Install, Theme, Density, Sidebar
 }
 
 struct State {
@@ -48,6 +48,7 @@ struct State {
     data: std.json.Value = .Null
     error: str = ""
     busy: bool = false
+    restart: bool = false
     outgoing: str = ""
     reply: Reply = .Replace
     evidence: std.json.Value = .Null
@@ -132,6 +133,8 @@ fn receive(mut s: State, reply: std.json.Value) {
     let data = get(reply, "data")
     if data is .Null { s.error = "Gotham returned an unreadable response."; return }
     match s.reply {
+        .Install => s.restart = field(data, "restart") == "true"
+        .Store => {}
         .Replace => s.data = move data
         .Evidence => s.evidence = move data
         .Saved | .Reload | .Sync => {
@@ -240,6 +243,21 @@ fn reduce(mut s: State, move msg: Msg) {
             s.evidence = .Null
             if s.page == .Inbox { s.fields[4] = "" }
             s.expanded = if s.expanded == key { "" } else { key.clone() }
+        }
+        .Check => {
+            s.data = .Null
+            send(mut s, "updates", "{\"op\":\"check\"}", .Replace)
+        }
+        .Store => {
+            if field(s.data, "channel") == "nix" && field(s.data, "managed") == "true" {
+                send(mut s, "updates", "{\"op\":\"store\"}", .Store)
+            }
+        }
+        .Install => {
+            let version = field(s.data, "available")
+            if field(s.data, "channel") == "github" && !version.is_empty() {
+                send(mut s, "updates", "{\"op\":\"install\",\"version\":${quote(version)}}", .Install)
+            }
         }
         .Theme => s.dark = !s.dark
         .Density => s.compact = !s.compact

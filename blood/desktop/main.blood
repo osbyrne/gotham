@@ -54,6 +54,7 @@ fn window(mut child: std.sys.IoChild) -> u8 needs { ui.WindowHost, std.sys.Clock
                 s.busy = false
                 true
             }
+            if s.restart { break }
             if changed { w.invalidate() }
         }
         let kind = w.step_host_with(s, mut sh, draw)

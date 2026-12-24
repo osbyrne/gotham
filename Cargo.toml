@@ -29,3 +29,7 @@ tower-http = { optional = true, version = "0.6", features = ["fs"] }
 
 [workspace]
 members = ["src-tauri"]
+
+[target.'cfg(target_os = "macos")'.dependencies]
+mac-app-updater = { git = "https://github.com/osbyrne/mac-app-updater", rev = "82eda239751196b09e1117382311ead626fa555e" }
+libc = "0.2"

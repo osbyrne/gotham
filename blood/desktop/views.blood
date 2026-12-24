@@ -150,6 +150,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                         button(mut v, p, if s.compact { "Use comfortable spacing" } else { "Use compact spacing" }, .Density)
                         body(mut v, p, "keys", "Control B toggles the sidebar. Command R refreshes this view.")
                         body(mut v, p, "local", "This window uses your local Gotham workspace. Manage recording, pairing and account access in the menu bar app.")
+                        updates(mut v, p, s)
                     }
                 }
             }
