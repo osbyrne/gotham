@@ -55,6 +55,10 @@
         nixpkgs.legacyPackages.aarch64-darwin.callPackage ./blood/desktop
           { };
 
+      packages.aarch64-darwin.default-bin =
+        nixpkgs.legacyPackages.aarch64-darwin.callPackage ./blood/desktop/prebuilt.nix
+          { };
+
       checks = forAllSystems (
         {
           system,
@@ -74,6 +78,9 @@
           };
         }
         // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
+          gotham-bin-updates = pkgs.callPackage ./blood/desktop/check-updates.nix {
+            app = self.packages.${system}.default-bin;
+          };
           gotham-nix-updates = pkgs.callPackage ./blood/desktop/check-updates.nix {
             app = self.packages.${system}.default;
           };
