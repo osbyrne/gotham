@@ -30,6 +30,11 @@ export const styles = stylex.create({
     lineHeight: 1.05,
     color: tokens.ink,
   },
+  eye: {
+    width: 144,
+    height: 144,
+    display: "block",
+  },
   ctaRow: {
     display: "flex",
     flexWrap: "wrap",

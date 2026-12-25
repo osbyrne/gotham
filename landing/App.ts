@@ -100,6 +100,14 @@ export const LandingPage = Html.component({
     h.div.class(stylex.props(styles.page, model.theme === "dark" && darkTheme).className).children(
       h.main.class(stylex.props(styles.main).className).children(
         h.h1.class(stylex.props(styles.title).className).children(APP_TITLE),
+        h.img
+          .attrs({
+            src: "/gotham.png",
+            alt: APP_TITLE,
+            width: "144",
+            height: "144",
+          })
+          .class(stylex.props(styles.eye).className),
         h.div.class(stylex.props(styles.ctaRow).className).children(
           h.a
             .attr("href", model.downloadUrl)
