@@ -6,7 +6,7 @@ const PORT = Number(process.env.GOTHAM_LANDING_PORT || "4179");
 const HOSTNAME = process.env.GOTHAM_LANDING_HOST || "127.0.0.1";
 
 const CSP =
-  "default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'";
+  "default-src 'self'; connect-src 'self' blob: https://api.github.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'";
 
 function safeAssetPath(pathname: string): string | null {
   const rel = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");

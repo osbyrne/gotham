@@ -26,7 +26,8 @@
   },
   "dependencies": {
     "@stylexjs/stylex": "0.19.2",
-    "effect": "4.2.1"
+    "effect": "4.2.1",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
@@ -35,6 +36,7 @@
     "@stylexjs/unplugin": "0.19.2",
     "@types/bun": "^1.4.5",
     "@types/chrome": "^0.3.10",
+    "@types/three": "^0.188.0",
     "alchemy": "2.0.0-beta.88",
     "typescript": "6",
     "vite": "8",

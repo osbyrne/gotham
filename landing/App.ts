@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { Effect, Schema } from "effect";
-import { Command, Head, UiSchema } from "effect/ui";
+import { Effect, Queue, Schema, Stream } from "effect";
+import { Command, Head, Mount, UiSchema } from "effect/ui";
 import { Html, HtmlHead, HtmlSubscription } from "effect/ui/html";
 import {
   APP_TITLE,
@@ -19,6 +19,7 @@ const Model = Schema.Struct({
   theme: ThemeMode,
   tagName: Schema.NullOr(Schema.String),
   downloadUrl: Schema.String,
+  eye3dReady: Schema.Boolean,
 });
 
 const Message = UiSchema.TaggedEnum({
@@ -28,7 +29,54 @@ const Message = UiSchema.TaggedEnum({
     downloadUrl: Schema.String,
   },
   ReleaseLoadFailed: {},
+  Eye3DReady: { ready: Schema.Boolean },
 });
+
+function supportsInteractiveEye3D(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  const hasFinePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return hasFinePointer && !reducedMotion;
+}
+
+const AttachEye3D = Mount.makeStream("AttachEye3D", {}, (canvas: HTMLCanvasElement) =>
+  Stream.callback<boolean>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        if (!supportsInteractiveEye3D()) {
+          return () => {};
+        }
+
+        let cancelled = false;
+        let disposeEye: (() => void) | null = null;
+
+        void import("./eye3d")
+          .then(({ mountEye3D }) => {
+            if (cancelled) return;
+            disposeEye = mountEye3D(canvas, {
+              onReady: () => {
+                Queue.offerUnsafe(queue, true);
+              },
+              onError: () => {
+                Queue.offerUnsafe(queue, false);
+              },
+            });
+          })
+          .catch(() => {
+            if (!cancelled) Queue.offerUnsafe(queue, false);
+          });
+
+        return () => {
+          cancelled = true;
+          disposeEye?.();
+        };
+      }),
+      (dispose) => Effect.sync(dispose),
+    ),
+  ),
+);
 
 const FetchLatestReleaseCmd = Command.make("FetchLatestRelease", {}, () =>
   Effect.tryPromise({
@@ -79,6 +127,7 @@ export const LandingPage = Html.component({
       theme: "light" as ThemeMode,
       tagName: null,
       downloadUrl: FALLBACK_DOWNLOAD_URL,
+      eye3dReady: false,
     }).run(FetchLatestReleaseCmd.make({})),
 
   head: () => [Head.title(APP_TITLE), HtmlHead.lang("en")],
@@ -94,20 +143,33 @@ export const LandingPage = Html.component({
       SystemDarkChanged: ({ dark }) => $.evolve({ theme: dark ? "dark" : "light" }),
       ReleaseLoaded: ({ tagName, downloadUrl }) => $.evolve({ tagName, downloadUrl }),
       ReleaseLoadFailed: () => $,
+      Eye3DReady: ({ ready }) => $.evolve({ eye3dReady: ready }),
     }),
 
   view: (h, model) =>
     h.div.class(stylex.props(styles.page, model.theme === "dark" && darkTheme).className).children(
       h.main.class(stylex.props(styles.main).className).children(
         h.h1.class(stylex.props(styles.title).className).children(APP_TITLE),
-        h.img
-          .attrs({
-            src: "/gotham.png",
-            alt: APP_TITLE,
-            width: "144",
-            height: "144",
-          })
-          .class(stylex.props(styles.eye).className),
+        h.div.class(stylex.props(styles.eyeStage).className).children(
+          h.img
+            .attrs({
+              src: "/gotham.png",
+              alt: APP_TITLE,
+              width: "144",
+              height: "144",
+            })
+            .class(stylex.props(styles.eye, model.eye3dReady && styles.eyeHidden).className),
+          h.canvas
+            .attrs({
+              width: "144",
+              height: "144",
+              "aria-hidden": "true",
+            })
+            .class(
+              stylex.props(styles.eyeCanvas, model.eye3dReady && styles.eyeCanvasReady).className,
+            )
+            .onMount(AttachEye3D().pipe(Mount.map((ready) => Message.Eye3DReady({ ready })))),
+        ),
         h.div.class(stylex.props(styles.ctaRow).className).children(
           h.a
             .attr("href", model.downloadUrl)

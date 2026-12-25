@@ -30,10 +30,37 @@ export const styles = stylex.create({
     lineHeight: 1.05,
     color: tokens.ink,
   },
+  eyeStage: {
+    position: "relative",
+    width: 144,
+    height: 144,
+  },
   eye: {
     width: 144,
     height: 144,
     display: "block",
+    opacity: 1,
+    transitionProperty: "opacity",
+    transitionDuration: "220ms",
+    transitionTimingFunction: "ease",
+  },
+  eyeHidden: {
+    opacity: 0,
+  },
+  eyeCanvas: {
+    position: "absolute",
+    inset: 0,
+    width: "100%",
+    height: "100%",
+    display: "block",
+    opacity: 0,
+    pointerEvents: "none",
+    transitionProperty: "opacity",
+    transitionDuration: "220ms",
+    transitionTimingFunction: "ease",
+  },
+  eyeCanvasReady: {
+    opacity: 1,
   },
   ctaRow: {
     display: "flex",

@@ -60,6 +60,7 @@ describe("Gotham landing page", () => {
     expect(rendered.html).toContain(`<h1`);
     expect(rendered.html).toContain(APP_TITLE);
     expect(rendered.html).toContain(`src="/gotham.png"`);
+    expect(rendered.html).toContain(`<canvas`);
     expect(rendered.html.indexOf(`>${APP_TITLE}</h1>`)).toBeLessThan(
       rendered.html.indexOf(`src="/gotham.png"`),
     );
