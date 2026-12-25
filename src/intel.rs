@@ -147,9 +147,9 @@ pub fn handle(workspace: &Workspace, cmd: IntelCommand) -> Result<Value> {
         IntelCommand::ListEntities { kind, query, limit } => Ok(json!({
             "entities": workspace.list_entities(kind.as_deref(), query.as_deref(), limit.unwrap_or(100))?
         })),
-        IntelCommand::GetEntity { id_or_name } => workspace
-            .get_entity(&id_or_name)?
-            .context("Unknown entity"),
+        IntelCommand::GetEntity { id_or_name } => {
+            workspace.get_entity(&id_or_name)?.context("Unknown entity")
+        }
         IntelCommand::UpsertEntity {
             kind,
             name,

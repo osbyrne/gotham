@@ -7,10 +7,9 @@
   includeNodeModulesHooks ? true,
 }:
 let
-  landingTriggerFiles = "^(landing/|vite\\.landing\\.ts$|alchemy\\.run\\.ts$|scripts/(landing|screenshots)\\.ts$|package\\.json$|bun\\.lock$)";
+  landingTriggerFiles = "^(landing/|vite\\.landing\\.ts$|alchemy\\.run\\.ts$|scripts/landing\\.ts$|package\\.json$|bun\\.lock$)";
   jsExcludes = [
     "^mobile/"
-    "^dist/"
     "^browser-dist/"
     "^browser-dist-dev/"
     "^\\.wxt/"

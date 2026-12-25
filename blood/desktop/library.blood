@@ -140,7 +140,7 @@ fn ontology(mut v: ui.View<Msg>, p: Ink, s: State) {
 }
 
 fn connectors(mut v: ui.View<Msg>, p: Ink, s: State) {
-    body(mut v, p, "help", "Manage access in Gotham’s account settings. Connected sources can sync here.")
+    body(mut v, p, "help", "Connected sources sync into your local Gotham bucket. Configure OAuth client credentials via environment variables or the CLI.")
     for item in rows(s.data, "providers") {
         let provider = field(item, "provider")
         let count = number(item, "event_count")
@@ -153,6 +153,9 @@ fn connectors(mut v: ui.View<Msg>, p: Ink, s: State) {
                 v.text("count", "${count} events", p.hint)
                 if field(item, "connected") == "true" {
                     button(mut v, p, "Sync", .Sync("connectors", "{\"op\":\"sync\",\"provider\":${quote(provider)}}"))
+                    button(mut v, p, "Disconnect", .Write("connectors", "{\"op\":\"disconnect\",\"provider\":${quote(provider)}}"))
+                } else if field(item, "configured") == "true" {
+                    button(mut v, p, "Connect", .Write("connectors", "{\"op\":\"start_auth\",\"provider\":${quote(provider)}}"))
                 }
             }
             body(mut v, p, "description", field(item, "subtitle"))

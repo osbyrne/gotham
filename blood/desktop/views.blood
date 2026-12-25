@@ -146,10 +146,40 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                     .Connectors => connectors(mut v, p, s)
                     .Settings => {
                         v.text("look", "Appearance", p.heading)
-                        button(mut v, p, if s.dark { "Use light mode" } else { "Use dark mode" }, .Theme)
-                        button(mut v, p, if s.compact { "Use comfortable spacing" } else { "Use compact spacing" }, .Density)
-                        body(mut v, p, "keys", "Control B toggles the sidebar. Command R refreshes this view.")
-                        body(mut v, p, "local", "This window uses your local Gotham workspace. Manage recording, pairing and account access in the menu bar app.")
+                        v.row("appearance", ui.Box { gap: 8.0 }) { mut v =>
+                            button(mut v, p, if s.dark { "Use light mode" } else { "Use dark mode" }, .Theme)
+                            button(mut v, p, if s.compact { "Use comfortable spacing" } else { "Use compact spacing" }, .Density)
+                        }
+                        body(mut v, p, "keys", "Control B toggles the sidebar. Command R refreshes this view. Closing the window leaves Gotham running in the menu bar.")
+                        line(mut v, p, "desktop_divider")
+                        v.text("desktop", "Menu bar & activity capture", p.heading)
+                        let login_label = if s.login == 1 {
+                            "Open at login: On"
+                        } else if s.login == -2 {
+                            "Open at login: Needs approval in System Settings"
+                        } else {
+                            "Open at login: Off"
+                        }
+                        v.row("login_row", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                            button(mut v, p, login_label, .ToggleLogin)
+                        }
+                        let capture_status = if s.capture_failed {
+                            "Capture error"
+                        } else if s.capture_enabled {
+                            "Recording foreground app activity"
+                        } else {
+                            "Activity capture paused"
+                        }
+                        body(mut v, p, "capture_status", capture_status)
+                        v.row("capture_row", ui.Box { gap: 8.0 }) { mut v =>
+                            button(mut v, p, if s.capture_enabled { "Pause capture" } else { "Start capture" }, .ToggleCapture)
+                            button(mut v, p, if s.capture_titles { "Window titles: On" } else { "Window titles: Off" }, .ToggleTitles)
+                            if !s.titles_trusted {
+                                button(mut v, p, "Accessibility settings", .OpenAccessibility)
+                            }
+                            button(mut v, p, "Clear activity history", .ClearActivity)
+                        }
+                        body(mut v, p, "bridges", "Chrome extension bridge (127.0.0.1:4782) and Android LAN endpoint (port 4784) run automatically while Gotham is open.")
                         updates(mut v, p, s)
                     }
                 }

@@ -22,6 +22,10 @@ fn desktop_pipe_is_ordered_and_survives_bad_input() {
         json!({"api":"calendar","input":{"op":"read","start":1,"end":100}}),
         json!({"api":"connectors","input":{"op":"list"}}),
         json!({"api":"health"}),
+        json!({"api":"activity","input":{"op":"status"}}),
+        json!({"api":"activity","input":{"op":"change","action":"start"}}),
+        json!({"api":"activity","input":{"op":"sample","event":0,"sample":{"kind":"active","app":"Safari","bundle":"com.apple.Safari","title":""}}}),
+        json!({"api":"activity","input":{"op":"read","day":0,"until":600000}}),
     ] {
         writeln!(pipe, "{request}").unwrap();
     }
@@ -33,7 +37,7 @@ fn desktop_pipe_is_ordered_and_survives_bad_input() {
         .lines()
         .map(|s| serde_json::from_str(s).unwrap())
         .collect();
-    assert_eq!(replies.len(), 7);
+    assert_eq!(replies.len(), 11);
     assert!(replies[0]["error"].is_string());
     assert_eq!(replies[1]["data"]["commitment_id"], 1);
     assert_eq!(
@@ -44,6 +48,10 @@ fn desktop_pipe_is_ordered_and_survives_bad_input() {
     assert!(replies[4]["data"]["entries"].is_array());
     assert!(replies[5]["data"]["providers"].is_array());
     assert!(replies[6]["data"]["sleep_sessions"].is_array());
+    assert_eq!(replies[7]["data"]["enabled"], false);
+    assert_eq!(replies[8]["data"]["enabled"], true);
+    assert_eq!(replies[9]["data"]["enabled"], true);
+    assert_eq!(replies[10]["data"]["enabled"], true);
     assert!(!home.join("mobile.key").exists());
     std::fs::remove_dir_all(home).unwrap();
 }

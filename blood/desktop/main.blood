@@ -1,11 +1,24 @@
 namespace gotham
 
-fn worker() -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+fn worker(start_capture: bool) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
     let path = std.sys.Process.self_path()?
     let dir = std.path.parent(path) ?? "."
     let cmd = std.sys.command(std.path.join(dir, "gotham"))
     std.sys.arg(mut cmd, "desktop-stdio")
+    std.sys.arg(mut cmd, "--services")
+    if start_capture {
+        std.sys.arg(mut cmd, "--capture")
+    }
     std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
+}
+
+fn menu_icon_path() -> str needs { std.sys.Process } {
+    let path = std.sys.Process.self_path() ?? ""
+    if path.is_empty() { return "" }
+    let macos_dir = std.path.parent(path) ?? ""
+    let contents_dir = std.path.parent(macos_dir) ?? ""
+    if contents_dir.is_empty() { return "" }
+    std.path.join(std.path.join(contents_dir, "Resources"), "menu.png")
 }
 
 // One outstanding command keeps responses ordered, even across a slow connector sync.
@@ -31,16 +44,73 @@ fn pump(mut s: State, mut child: std.sys.IoChild, mut buffer: std.bytes.Bytes) -
     false
 }
 
-fn window(mut child: std.sys.IoChild) -> u8 needs { ui.WindowHost, std.sys.Clock } {
-    let sh = ui.Window.open(1080.0, 740.0, "Gotham", .Dark, .Standard {})
+fn sync_tray(s: State) needs { MacHost } {
+    let status = if s.capture_failed {
+        "Capture error"
+    } else if s.capture_enabled {
+        "Recording activity"
+    } else {
+        "Capture paused"
+    }
+    let bytes = str_bytes(status)
+    let _ = MacHost.tray_update(
+        bytes.view_of(),
+        if s.capture_enabled { 1u64 } else { 0u64 },
+        if s.tray_syncing { 1u64 } else { 0u64 },
+    )
+}
+
+fn dispatch_background(mut s: State) needs { MacHost } {
+    if s.busy { return }
+    if s.pending_activity_status {
+        s.pending_activity_status = false
+        send(mut s, "activity", "{\"op\":\"status\"}", .Activity)
+        return
+    }
+    if s.pending_tray_toggle {
+        s.pending_tray_toggle = false
+        let action = if s.capture_enabled { "pause" } else { "start" }
+        send(mut s, "activity", "{\"op\":\"change\",\"action\":${quote(action)}}", .Activity)
+        return
+    }
+    if s.pending_tray_sync {
+        s.pending_tray_sync = false
+        s.tray_syncing = true
+        send(mut s, "intel", "{\"op\":\"sync\",\"source\":\"all\",\"bootstrap_ontology\":true}", .TraySync)
+        return
+    }
+    if s.pending_sample_event >= 0 {
+        let ev = s.pending_sample_event
+        s.pending_sample_event = -1
+        s.last_sample_at = s.now
+        let sample = if s.capture_enabled { mac_sample_json(s.capture_titles) } else { "null" }
+        send(mut s, "activity", "{\"op\":\"sample\",\"event\":${ev},\"sample\":${sample}}", .Activity)
+    }
+}
+
+fn window(mut child: std.sys.IoChild, background: bool) -> u8 needs { ui.WindowHost, std.sys.Clock, std.sys.Process, MacHost } {
+    let sh = ui.Window.open(1080.0, 740.0, "Gotham", .Dark, .Standard { start_hidden: background })
     if !sh.is_open() { return 2u8 }
     defer sh.close()
+    let icon = str_bytes(menu_icon_path())
+    let _ = MacHost.tray_init(icon.view_of())
+    defer MacHost.tray_shutdown()
+    let _ = MacHost.observe_activity()
+
     let w = ui.Scene.new<Msg>(1080.0, 740.0)
-    let s = State { now: std.time.wall_ns() / 1000000000 }
+    let now_sec = std.time.wall_ns() / 1000000000
+    let s = State {
+        now: now_sec
+        last_sample_at: now_sec
+        login: MacHost.login_item(-1)
+        titles_trusted: MacHost.titles_available() == 1u64
+    }
     let buffer = std.bytes.Bytes.new()
     let ev = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 })
     let dark = s.dark
+    let visible = !background
     refresh(mut s)
+    sync_tray(s)
     loop {
         if dark != s.dark {
             dark = s.dark
@@ -48,30 +118,130 @@ fn window(mut child: std.sys.IoChild) -> u8 needs { ui.WindowHost, std.sys.Clock
             w.invalidate()
         }
         s.now = std.time.wall_ns() / 1000000000
+
+        if s.pending_login_change >= 0 {
+            let change = s.pending_login_change
+            s.pending_login_change = -1
+            let res = MacHost.login_item(change)
+            if res < 0 {
+                s.login = res
+                s.error = "Check Gotham in System Settings → General → Login Items. Use the packaged Mac app."
+            } else {
+                s.login = res
+                s.error = ""
+            }
+            w.invalidate()
+        }
+        if s.pending_open_accessibility {
+            s.pending_open_accessibility = false
+            let _ = MacHost.open_accessibility()
+        }
+
+        // Drain macOS workspace notifications for activity recording.
+        loop {
+            let ws_ev = MacHost.poll_activity_event()
+            if ws_ev < 0 { break }
+            if ws_ev > 0 || s.pending_sample_event < 0 {
+                s.pending_sample_event = ws_ev
+            }
+        }
+        if s.capture_enabled && s.pending_sample_event < 0 && s.now - s.last_sample_at >= 5 {
+            s.pending_sample_event = 0
+        }
+
+        // Dispatch queued background commands (activity status, tray toggle/sync, 5s sample) when worker is idle.
+        dispatch_background(mut s)
+
         if s.busy {
             let changed = pump(mut s, mut child, mut buffer) ?? {
                 s.error = "Gotham stopped responding. Reopen the app."
                 s.busy = false
+                s.tray_syncing = false
                 true
             }
             if s.restart { break }
-            if changed { w.invalidate() }
+            if changed {
+                if s.page == .Settings {
+                    s.titles_trusted = MacHost.titles_available() == 1u64
+                }
+                w.invalidate()
+            }
         }
-        let kind = w.step_host_with(s, mut sh, draw)
-        let active = w.wants_frame()
-        if !(kind is .Idle) || sh.has_pending_submit() || sh.needs_active_disarm(active) {
-            let _ = sh.present(mut w, kind, active)
+
+        sync_tray(s)
+
+        let active = false
+        if visible {
+            let kind = w.step_host_with(s, mut sh, draw)
+            active = w.wants_frame()
+            if !(kind is .Idle) || sh.has_pending_submit() || sh.needs_active_disarm(active) {
+                let _ = sh.present(mut w, kind, active)
+            }
         }
+
+        let wait_ms = if s.busy || active { 16u64 } else if !visible && !s.capture_enabled { 500u64 } else { 250u64 }
         let events = std.buf.slice_mut<ui.engine.HostEvent>(mut ev, 0, 32)
-        if !sh.poll_inputs_with(if s.busy || active { 16u64 } else { 250u64 }, mut events, mut w, mut s, ui.OutlineText {}, draw, update) { break }
+        let n = sh.poll_window(wait_ms, mut events, mut w, ui.OutlineText {})
+        let quit = false
+        for i in 0..n {
+            let item = events[i]
+            if item.kind == ui.engine.EV_QUIT {
+                if (item.mods & ui.QUIT_APP) != 0u32 {
+                    quit = true
+                    break
+                }
+                visible = false
+                sh.set_visible(false)
+                continue
+            }
+            if item.kind == ui.EV_REOPEN {
+                visible = true
+                sh.set_visible(true)
+                s.login = MacHost.login_item(-1)
+                s.titles_trusted = MacHost.titles_available() == 1u64
+                w.invalidate()
+                continue
+            }
+            if !sh.route_event_with(item, mut w, mut s, draw, update) {
+                quit = true
+                break
+            }
+        }
+
+        // Drain menu bar tray actions.
+        loop {
+            let action = MacHost.tray_poll()
+            if action == TRAY_NONE { break }
+            if action == TRAY_OPEN {
+                visible = true
+                sh.set_visible(true)
+                s.login = MacHost.login_item(-1)
+                s.titles_trusted = MacHost.titles_available() == 1u64
+                w.invalidate()
+            } else if action == TRAY_SYNC {
+                if !s.tray_syncing { s.pending_tray_sync = true }
+            } else if action == TRAY_TOGGLE_CAPTURE {
+                s.pending_tray_toggle = true
+            } else if action == TRAY_QUIT {
+                quit = true
+                break
+            }
+        }
+        if quit { break }
     }
     0u8
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, ui.WindowHost } {
-        let child = worker() ?? { std.sys.Stdio.eprintln("Could not start the Gotham worker."); return 1u8 }
-        let code = window(mut child)
+    provide { std.sys.Host, ui.WindowHost, MacHost } {
+        let background = false
+        let start_capture = false
+        for arg in std.os.args() {
+            if arg == "--background" { background = true }
+            if arg == "--capture" { start_capture = true }
+        }
+        let child = worker(start_capture) ?? { std.sys.Stdio.eprintln("Could not start the Gotham worker."); return 1u8 }
+        let code = window(mut child, background)
         child.abort()
         code
     }

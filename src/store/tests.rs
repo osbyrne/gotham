@@ -160,10 +160,7 @@ fn migrates_v1_database_and_logs_focus_sessions() -> Result<()> {
     );
 
     let backdate = |db: &Connection, id: i64| -> Result<()> {
-        db.execute(
-            "UPDATE task SET started=unixepoch()-600 WHERE id=?",
-            [id],
-        )?;
+        db.execute("UPDATE task SET started=unixepoch()-600 WHERE id=?", [id])?;
         Ok(())
     };
 

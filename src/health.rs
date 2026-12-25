@@ -202,7 +202,9 @@ pub fn sniff_image_format(bytes: &[u8]) -> Result<(&'static str, &'static str)> 
     } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
         Ok(("image/webp", "webp"))
     } else {
-        Err(anyhow!("Unsupported image format (expected JPEG, PNG, or WebP)"))
+        Err(anyhow!(
+            "Unsupported image format (expected JPEG, PNG, or WebP)"
+        ))
     }
 }
 
@@ -344,13 +346,10 @@ pub fn create_meal_entry(
     ensure!(!input.eaten_at.trim().is_empty(), "Missing eaten_at");
     ensure!(input.note.len() <= 2000, "Note too long");
 
-    if let Some(existing) = store::rows(
-        db,
-        "SELECT * FROM meal_entry WHERE external_id=?",
-        [ext_id],
-    )?
-    .into_iter()
-    .next()
+    if let Some(existing) =
+        store::rows(db, "SELECT * FROM meal_entry WHERE external_id=?", [ext_id])?
+            .into_iter()
+            .next()
     {
         return Ok((existing, false));
     }
@@ -361,9 +360,7 @@ pub fn create_meal_entry(
         .strip_prefix("data:")
         .and_then(|rest| rest.split_once(";base64,").map(|(_, data)| data))
         .unwrap_or_else(|| input.image_base64.trim());
-    let image_bytes = STANDARD
-        .decode(b64)
-        .context("Invalid base64 meal image")?;
+    let image_bytes = STANDARD.decode(b64).context("Invalid base64 meal image")?;
     let (detected_mime, ext) = sniff_image_format(&image_bytes)?;
     let _requested_mime = input.mime_type.trim();
     let filename = format!("{}.{ext}", Uuid::new_v4());
@@ -451,7 +448,12 @@ fn round1(value: f64) -> f64 {
     (value.max(0.0) * 10.0).round() / 10.0
 }
 
-pub fn mark_meal_failed(db: &mut Connection, meal_id: i64, provider: &str, error: &str) -> Result<()> {
+pub fn mark_meal_failed(
+    db: &mut Connection,
+    meal_id: i64,
+    provider: &str,
+    error: &str,
+) -> Result<()> {
     ensure_schema(db)?;
     db.execute(
         "UPDATE meal_entry SET status='failed', provider=?2, error=?3 WHERE id=?1",
@@ -481,7 +483,9 @@ pub fn delete_sleep_row(db: &mut Connection, id: i64) -> Result<bool> {
 pub fn delete_meal_row(db: &mut Connection, meals_dir: &Path, id: i64) -> Result<bool> {
     ensure_schema(db)?;
     let photo_file: Option<String> = db
-        .query_row("SELECT photo_file FROM meal_entry WHERE id=?", [id], |r| r.get(0))
+        .query_row("SELECT photo_file FROM meal_entry WHERE id=?", [id], |r| {
+            r.get(0)
+        })
         .optional()?;
     let deleted = db.execute("DELETE FROM meal_entry WHERE id=?", [id])? == 1;
     if deleted && let Some(file) = photo_file {
@@ -580,10 +584,7 @@ pub fn compute_sleep_schedule(sessions: &[Value]) -> Value {
     })
 }
 
-pub fn build_health_summary(
-    db: &mut Connection,
-    vision_provider: Option<&str>,
-) -> Result<Value> {
+pub fn build_health_summary(db: &mut Connection, vision_provider: Option<&str>) -> Result<Value> {
     ensure_schema(db)?;
     let day: String = db.query_row("SELECT date('now','localtime')", [], |r| r.get(0))?;
     let sleep_sessions = store::rows(
@@ -810,7 +811,10 @@ impl Workspace {
             .context("Meal not found")?;
         let meals_dir = self.meals_dir();
         let path = meals_dir.join(&photo_file);
-        ensure!(path.parent() == Some(meals_dir.as_path()), "Invalid photo path");
+        ensure!(
+            path.parent() == Some(meals_dir.as_path()),
+            "Invalid photo path"
+        );
         let bytes = fs::read(path).context("Meal photo unavailable")?;
         Ok((bytes, mime_type))
     }
@@ -844,20 +848,21 @@ pub fn spawn_meal_analysis(workspace: Workspace, meal_id: i64) {
     };
     tokio::spawn(async move {
         let workspace_for_read = workspace.clone();
-        let loaded = tokio::task::spawn_blocking(move || -> Result<(Vec<u8>, String, String, String)> {
-            let db = store::open(&workspace_for_read.db)?;
-            ensure_schema(&db)?;
-            let (photo_file, mime_type, note, eaten_at): (String, String, String, String) = db
-                .query_row(
-                    "SELECT photo_file, mime_type, note, eaten_at FROM meal_entry WHERE id=?",
-                    [meal_id],
-                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-                )?;
-            let path = workspace_for_read.meals_dir().join(photo_file);
-            let bytes = fs::read(path)?;
-            Ok((bytes, mime_type, note, eaten_at))
-        })
-        .await;
+        let loaded =
+            tokio::task::spawn_blocking(move || -> Result<(Vec<u8>, String, String, String)> {
+                let db = store::open(&workspace_for_read.db)?;
+                ensure_schema(&db)?;
+                let (photo_file, mime_type, note, eaten_at): (String, String, String, String) = db
+                    .query_row(
+                        "SELECT photo_file, mime_type, note, eaten_at FROM meal_entry WHERE id=?",
+                        [meal_id],
+                        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                    )?;
+                let path = workspace_for_read.meals_dir().join(photo_file);
+                let bytes = fs::read(path)?;
+                Ok((bytes, mime_type, note, eaten_at))
+            })
+            .await;
 
         let Ok(Ok((bytes, mime_type, note, eaten_at))) = loaded else {
             return;
@@ -909,11 +914,7 @@ struct MobileState {
 }
 
 #[cfg(feature = "server")]
-async fn mobile_auth(
-    State(state): State<MobileState>,
-    req: Request,
-    next: Next,
-) -> Response {
+async fn mobile_auth(State(state): State<MobileState>, req: Request, next: Next) -> Response {
     let headers = req.headers();
     if headers.get(header::ORIGIN).is_some()
         || headers
@@ -967,7 +968,8 @@ async fn mobile_calendar(
 #[cfg(feature = "server")]
 async fn mobile_summary(State(state): State<MobileState>) -> Result<Json<Value>, StatusCode> {
     tokio::task::spawn_blocking(move || {
-        let mut db = store::open(&state.workspace.db).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        let mut db =
+            store::open(&state.workspace.db).map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         build_health_summary(&mut db, current_vision_provider_name())
             .map(Json)
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
@@ -1016,8 +1018,8 @@ async fn mobile_meal_upload(
     let workspace = state.workspace.clone();
     let vision_configured = VisionConfig::from_env().is_some();
     let (meal, should_analyze) = tokio::task::spawn_blocking(move || {
-        let mut db =
-            store::open(&workspace.db).map_err(|e| (StatusCode::SERVICE_UNAVAILABLE, e.to_string()))?;
+        let mut db = store::open(&workspace.db)
+            .map_err(|e| (StatusCode::SERVICE_UNAVAILABLE, e.to_string()))?;
         create_meal_entry(&mut db, &workspace.meals_dir(), payload, vision_configured)
             .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))
     })
@@ -1147,7 +1149,7 @@ pub fn spawn_mobile_lan_server(workspace: Workspace) {
         };
         let bound_port = listener.local_addr().map(|a| a.port()).unwrap_or(requested);
         ACTIVE_MOBILE_PORT.store(bound_port, Ordering::Relaxed);
-        println!(
+        eprintln!(
             "Gotham mobile endpoint listening at http://{}:{}",
             detect_lan_ipv4(),
             bound_port
@@ -1367,7 +1369,10 @@ mod tests {
         assert_eq!(payload["entries"].as_array().unwrap().len(), 1);
         assert_eq!(payload["browser_samples"].as_array().unwrap().len(), 1);
         assert_eq!(payload["history_entries"].as_array().unwrap().len(), 1);
-        assert_eq!(payload["history_browser_minutes"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            payload["history_browser_minutes"].as_array().unwrap().len(),
+            1
+        );
         assert!(payload["sleep_sessions"].is_array());
         assert!(payload["meals"].is_array());
         assert!(build_mobile_calendar(&mut db, end, start).is_err());

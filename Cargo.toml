@@ -1,12 +1,12 @@
 [package]
 name = "gotham"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 publish = false
 
 [features]
 default = ["server"]
-server = ["dep:axum", "dep:reqwest", "dep:ring", "dep:tokio", "dep:tower-http"]
+server = ["dep:axum", "dep:reqwest", "dep:ring", "dep:tokio"]
 
 [[bin]]
 name = "gotham"
@@ -25,10 +25,6 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["v4", "serde"] }
 tokio = { optional = true, version = "1", features = ["macros", "rt-multi-thread", "net"] }
-tower-http = { optional = true, version = "0.6", features = ["fs"] }
-
-[workspace]
-members = ["src-tauri"]
 
 [target.'cfg(target_os = "macos")'.dependencies]
 mac-app-updater = { git = "https://github.com/osbyrne/mac-app-updater", rev = "82eda239751196b09e1117382311ead626fa555e" }

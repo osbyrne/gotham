@@ -23,7 +23,7 @@ fn heading(page: Page) -> str {
 }
 
 @derive(Copy, Eq)
-enum Reply { Replace, Reload, Saved, Evidence, Sync, Install, Store }
+enum Reply { Replace, Reload, Saved, Evidence, Sync, Install, Store, Activity, TraySync }
 
 const DIRECTIONS: [str; 3] = ["outbound", "inbound", "mutual"]
 const PERIODS: [i64; 3] = [1, 7, 30]
@@ -37,7 +37,8 @@ const PRESETS: [str; 4] = [
 enum Msg {
     Go(Page), Refresh, Edit(u64, str), Submit, PickKind(u64), Dossier(u64),
     Direction(u64), Period(i64), Evidence(str), Sync(str, str), Preset(u64),
-    Write(str, str), Task(u64, str), Expand(str), Days(i64), Check, Store, Install, Theme, Density, Sidebar
+    Write(str, str), Task(u64, str), Expand(str), Days(i64), Check, Store, Install,
+    Theme, Density, Sidebar, ToggleLogin, ToggleCapture, ToggleTitles, ClearActivity, OpenAccessibility
 }
 
 struct State {
@@ -62,6 +63,19 @@ struct State {
     now: i64 = 0
     offset: i64 = 0
     calendar_start: i64 = 0
+    login: i64 = -1
+    capture_enabled: bool = false
+    capture_titles: bool = false
+    capture_failed: bool = false
+    titles_trusted: bool = false
+    tray_syncing: bool = false
+    pending_activity_status: bool = true
+    pending_tray_sync: bool = false
+    pending_tray_toggle: bool = false
+    pending_login_change: i64 = -1
+    pending_open_accessibility: bool = false
+    pending_sample_event: i64 = -1
+    last_sample_at: i64 = 0
 }
 
 fn get(obj: std.json.Value, key: str) -> std.json.Value { obj.get(key) ?? std.json.Value.Null }
@@ -125,16 +139,43 @@ fn refresh(mut s: State) {
 
 fn receive(mut s: State, reply: std.json.Value) {
     s.busy = false
-    s.error = field(reply, "error")
-    if !s.error.is_empty() {
-        if s.error == "conflict" { s.error = "The plan changed. Refresh before trying again." }
+    let err = field(reply, "error")
+    if !err.is_empty() {
+        if s.reply == .TraySync { s.tray_syncing = false }
+        if s.reply == .Activity { s.capture_failed = true }
+        s.error = if err == "conflict" { "The plan changed. Refresh before trying again." } else { err }
         return
     }
     let data = get(reply, "data")
-    if data is .Null { s.error = "Gotham returned an unreadable response."; return }
+    if data is .Null {
+        if s.reply == .TraySync { s.tray_syncing = false }
+        s.error = "Gotham returned an unreadable response."
+        return
+    }
     match s.reply {
         .Install => s.restart = field(data, "restart") == "true"
         .Store => {}
+        .Activity => {
+            s.capture_enabled = field(data, "enabled") == "true"
+            s.capture_titles = field(data, "titles") == "true"
+            s.capture_failed = field(data, "failed") == "true"
+        }
+        .TraySync => {
+            s.tray_syncing = false
+            let results = rows(data, "sync")
+            let count = 0u64
+            let errors = ""
+            for result in results {
+                count += number(result, "ingested")
+                let error = field(result, "error")
+                if !error.is_empty() {
+                    let name = field(result, "source")
+                    errors.push("\n${name} · ${error}")
+                }
+            }
+            s.notice = "Imported ${count} events.${errors}"
+            if s.page != .Settings { refresh(mut s) }
+        }
         .Replace => s.data = move data
         .Evidence => s.evidence = move data
         .Saved | .Reload | .Sync => {
@@ -258,6 +299,24 @@ fn reduce(mut s: State, move msg: Msg) {
             if field(s.data, "channel") == "github" && !version.is_empty() {
                 send(mut s, "updates", "{\"op\":\"install\",\"version\":${quote(version)}}", .Install)
             }
+        }
+        .ToggleLogin => {
+            s.pending_login_change = if s.login == 1 { 0 } else { 1 }
+        }
+        .ToggleCapture => {
+            let action = if s.capture_enabled { "pause" } else { "start" }
+            send(mut s, "activity", "{\"op\":\"change\",\"action\":${quote(action)}}", .Activity)
+        }
+        .ToggleTitles => {
+            let action = if s.capture_titles { "titles-off" } else { "titles-on" }
+            send(mut s, "activity", "{\"op\":\"change\",\"action\":${quote(action)}}", .Activity)
+        }
+        .ClearActivity => {
+            s.notice = "Cleared activity history."
+            send(mut s, "activity", "{\"op\":\"change\",\"action\":\"clear\"}", .Activity)
+        }
+        .OpenAccessibility => {
+            s.pending_open_accessibility = true
         }
         .Theme => s.dark = !s.dark
         .Density => s.compact = !s.compact

@@ -163,7 +163,10 @@ pub fn oauth_port() -> u16 {
 }
 
 pub fn redirect_uri(provider: &str) -> String {
-    format!("http://127.0.0.1:{}/oauth/callback/{provider}", oauth_port())
+    format!(
+        "http://127.0.0.1:{}/oauth/callback/{provider}",
+        oauth_port()
+    )
 }
 
 #[derive(Debug, Clone)]
@@ -834,9 +837,18 @@ async fn exchange_code_and_store(
             let exp = authed["expires_in"]
                 .as_i64()
                 .or_else(|| payload["expires_in"].as_i64());
-            let team = payload["team"]["name"].as_str().unwrap_or("Slack workspace");
+            let team = payload["team"]["name"]
+                .as_str()
+                .unwrap_or("Slack workspace");
             let uid = authed["id"].as_str().unwrap_or("");
-            (token, refresh, scope, exp, uid.to_string(), team.to_string())
+            (
+                token,
+                refresh,
+                scope,
+                exp,
+                uid.to_string(),
+                team.to_string(),
+            )
         } else if spec.id == "notion" {
             let token = payload["access_token"]
                 .as_str()
@@ -847,7 +859,14 @@ async fn exchange_code_and_store(
                 .unwrap_or("Notion workspace")
                 .to_string();
             let workspace_id = payload["workspace_id"].as_str().unwrap_or("").to_string();
-            (token, None, String::new(), None, workspace_id, workspace_name)
+            (
+                token,
+                None,
+                String::new(),
+                None,
+                workspace_id,
+                workspace_name,
+            )
         } else {
             let token = payload["access_token"]
                 .as_str()
@@ -1279,7 +1298,9 @@ async fn fetch_google(
                                 name: name.into(),
                                 aliases: vec![email.into()],
                                 summary: None,
-                                metadata: Some(json!({"email": email, "origin": "google_calendar"})),
+                                metadata: Some(
+                                    json!({"email": email, "origin": "google_calendar"}),
+                                ),
                             });
                             Some(format!("{name} <{email}>"))
                         })
@@ -1651,7 +1672,8 @@ async fn fetch_slack(
                 })
                 .unwrap_or_else(|| cid.to_string());
 
-            let hist_url = format!("https://slack.com/api/conversations.history?channel={cid}&limit=15");
+            let hist_url =
+                format!("https://slack.com/api/conversations.history?channel={cid}&limit=15");
             let Ok(h_resp) = client.get(&hist_url).bearer_auth(token).send().await else {
                 continue;
             };
@@ -2017,13 +2039,17 @@ pub fn spawn_oauth_callback_server(workspace: Workspace) {
         let listener = match tokio::net::TcpListener::bind(("127.0.0.1", requested)).await {
             Ok(l) => l,
             Err(err) => {
-                eprintln!("Gotham OAuth callback listener unavailable on 127.0.0.1:{requested}: {err}");
+                eprintln!(
+                    "Gotham OAuth callback listener unavailable on 127.0.0.1:{requested}: {err}"
+                );
                 return;
             }
         };
         let bound_port = listener.local_addr().map(|a| a.port()).unwrap_or(requested);
         ACTIVE_OAUTH_PORT.store(bound_port, Ordering::Relaxed);
-        println!("Gotham OAuth callback listening at http://127.0.0.1:{bound_port}/oauth/callback/{{provider}}");
+        eprintln!(
+            "Gotham OAuth callback listening at http://127.0.0.1:{bound_port}/oauth/callback/{{provider}}"
+        );
         if let Err(err) = axum::serve(listener, oauth_router(workspace)).await {
             eprintln!("Gotham OAuth callback server stopped: {err}");
         }
@@ -2050,12 +2076,18 @@ mod tests {
 
         let providers = list["providers"].as_array().unwrap();
         assert_eq!(providers.len(), 5);
-        let google = providers.iter().find(|p| p["provider"] == "google").unwrap();
+        let google = providers
+            .iter()
+            .find(|p| p["provider"] == "google")
+            .unwrap();
         assert_eq!(google["configured"], true);
         assert_eq!(google["has_client_secret"], true);
         assert_eq!(google["connected"], false);
 
-        let github = providers.iter().find(|p| p["provider"] == "github").unwrap();
+        let github = providers
+            .iter()
+            .find(|p| p["provider"] == "github")
+            .unwrap();
         assert_eq!(github["connected"], true);
         assert_eq!(github["account_label"], "@octocat");
 

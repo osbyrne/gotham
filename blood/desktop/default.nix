@@ -20,8 +20,6 @@ let
         ../../Cargo.toml
         ../../Cargo.lock
         ../../src
-        ../../src-tauri/Cargo.toml
-        ../../src-tauri/src
         ../../tests
       ];
     };
@@ -65,7 +63,9 @@ let
     src = lib.cleanSourceWith {
       src = ./.;
       filter =
-        path: type: type == "regular" && (lib.hasSuffix ".blood" path || baseNameOf path == "package.lock");
+        path: type:
+        type == "regular"
+        && (lib.hasSuffix ".blood" path || lib.hasSuffix ".m" path || baseNameOf path == "package.lock");
     };
     nativeBuildInputs = [ darwin.sigtool ];
     dontFixup = true;
@@ -73,7 +73,7 @@ let
       mkdir sdk app pkg
       tar xzf ${compiler} -C sdk
       export HOME="$TMPDIR" BLOOD_CC="$(command -v clang)" BLOOD_OFFLINE=1
-      mv *.blood app/
+      mv *.blood *.m app/
       substituteInPlace app/package.blood \
         --replace-fail 'source: .Blood, ' "" \
         --replace-fail ', allow_callbacks: ["blood_ui_live_relayout_cb"]' ""
@@ -104,7 +104,8 @@ runCommand "gotham-blood-${version}"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$out/bin"
     cp ${./Info.plist} "$app/Contents/Info.plist"
     cp ${../../update-ed25519.pub} "$app/Contents/Resources/update-ed25519.pub"
-    cp ${../../src-tauri/icons/icon.icns} "$app/Contents/Resources/icon.icns"
+    cp ${../../assets/icon.icns} "$app/Contents/Resources/icon.icns"
+    cp ${../../assets/menu.png} "$app/Contents/Resources/menu.png"
     cp ${worker}/bin/gotham ${window}/bin/gotham-blood "$app/Contents/MacOS/"
     chmod -R u+w "$app"
     ${rcodesign}/bin/rcodesign sign "$app"

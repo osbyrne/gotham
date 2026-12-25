@@ -9,14 +9,11 @@
     "types": ["vite/client", "bun", "chrome"]
   },
   "include": [
-    "web/**/*.ts",
     "landing/**/*.ts",
     "vite.landing.ts",
     "alchemy.run.ts",
     "scripts/landing.ts",
-    "scripts/screenshots.ts",
     "extension/**/*.ts",
-    "vite.config.ts",
     "wxt.config.ts"
   ]
 }

@@ -39,7 +39,7 @@ app="$root/target/release/Gotham Blood.app"
 bin="$app/Contents/MacOS"
 mkdir -p "$bin" "$app/Contents/Resources"
 cp blood/desktop/Info.plist "$app/Contents/"
-cp src-tauri/icons/icon.icns update-ed25519.pub "$app/Contents/Resources/"
+cp assets/icon.icns assets/menu.png update-ed25519.pub "$app/Contents/Resources/"
 cp target/release/gotham "$bin/gotham"
 (cd blood/desktop && blood build -o "$bin/gotham-blood")
 for exe in "$bin/gotham" "$bin/gotham-blood"; do

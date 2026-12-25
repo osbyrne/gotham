@@ -122,3 +122,15 @@ test "direct updates need approval and only quit after a successful install" {
     receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"restart\":true}}")?)
     assert s.restart
 }
+
+test "activity replies update capture state without clearing the active page" {
+    let s = State { page: .Settings }
+    receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"channel\":\"github\",\"current\":\"0.1.0\"}}")?)
+    reduce(mut s, .ToggleCapture)
+    assert s.busy && s.reply == .Activity && s.outgoing.contains("\"start\"")
+    receive(mut s, std.json.decode<std.json.Value>("{\"data\":{\"enabled\":true,\"titles\":false,\"failed\":false}}")?)
+    assert !s.busy && s.capture_enabled && !s.capture_titles && !s.capture_failed
+    assert field(s.data, "channel") == "github"
+    reduce(mut s, .ToggleLogin)
+    assert s.pending_login_change == 1
+}

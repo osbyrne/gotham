@@ -1,0 +1,35 @@
+namespace gotham
+
+const TRAY_NONE: u64 = 0u64
+const TRAY_OPEN: u64 = 1u64
+const TRAY_SYNC: u64 = 2u64
+const TRAY_TOGGLE_CAPTURE: u64 = 3u64
+const TRAY_QUIT: u64 = 4u64
+
+pub extern service MacHost {
+    fn tray_init(icon_path: [u8]) -> u64 = "gotham_mac_tray_init"
+    fn tray_update(status: [u8], capture_on: u64, syncing: u64) -> u64 = "gotham_mac_tray_update"
+    fn tray_poll() -> u64 = "gotham_mac_tray_poll"
+    fn tray_shutdown() = "gotham_mac_tray_shutdown"
+    fn login_item(change: i64) -> i64 = "gotham_mac_login_item"
+    fn titles_available() -> u64 = "gotham_mac_titles_available"
+    fn open_accessibility() -> u64 = "gotham_mac_open_accessibility"
+    fn observe_activity() -> u64 = "gotham_mac_observe_activity"
+    fn poll_activity_event() -> i64 = "gotham_mac_poll_activity_event"
+    fn sample_activity(titles: u64, mut out: [u8]) -> u64 = "gotham_mac_sample_activity"
+}
+
+fn str_bytes(s: str) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_str(s)
+    b
+}
+
+fn mac_sample_json(titles: bool) -> str needs { MacHost } {
+    let buf = std.bytes.Bytes.zeroed(4096u64)
+    let slice = buf.slice_mut(0u64, 4096u64)
+    let n = MacHost.sample_activity(if titles { 1u64 } else { 0u64 }, mut slice)
+    if n == 0u64 { return "null" }
+    buf.truncate(n)
+    buf.to_str() ?? "null"
+}

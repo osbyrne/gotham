@@ -126,8 +126,8 @@ fn main() -> anyhow::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.is_empty() || args == ["serve"] {
         serve()
-    } else if args == ["desktop-stdio"] {
-        desktop::run()
+    } else if args.first().map(String::as_str) == Some("desktop-stdio") {
+        desktop::run(&args[1..])
     } else {
         gotham::cli::run(args)
     }
@@ -149,10 +149,6 @@ async fn serve() -> anyhow::Result<()> {
     gotham::connectors::spawn_oauth_callback_server(workspace.clone());
     let app = Arc::new(App { workspace, host });
     let router = Router::new()
-        .fallback_service(tower_http::services::ServeDir::new(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/dist"
-        )))
         .route("/api/plan", post(plan))
         .route("/api/calendar", post(calendar_api))
         .route("/api/health", post(health_api))

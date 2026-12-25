@@ -49,7 +49,8 @@ impl VisionConfig {
         let gemini_key = non_empty_env("GEMINI_API_KEY");
         let openai_key = non_empty_env("OPENAI_API_KEY");
         let vision_url = non_empty_env("GOTHAM_VISION_URL");
-        let ollama_url = non_empty_env("GOTHAM_OLLAMA_URL").or_else(|| non_empty_env("OLLAMA_HOST"));
+        let ollama_url =
+            non_empty_env("GOTHAM_OLLAMA_URL").or_else(|| non_empty_env("OLLAMA_HOST"));
 
         match explicit.as_deref() {
             Some("gemini") => {
@@ -266,7 +267,10 @@ pub async fn analyze_meal(
             if let Some(key) = config.api_key.as_deref() {
                 req = req.bearer_auth(key);
             }
-            let res = req.send().await.context("OpenAI-compatible request failed")?;
+            let res = req
+                .send()
+                .await
+                .context("OpenAI-compatible request failed")?;
             if !res.status().is_success() {
                 let status = res.status();
                 let text = res.text().await.unwrap_or_default();

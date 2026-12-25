@@ -4,33 +4,32 @@
 
 Gotham helps me choose what deserves my attention and keep several projects moving in parallel. Its first screen answers “What’s the next decision to make or thing to do?”
 
-## Fast iteration on macOS
+## Native macOS app (Blood)
 
-Run `bun run iterate` after installing dependencies. This starts the desktop app and opens [the live website](http://127.0.0.1:1420) with the development extension in a separate Chrome for Testing profile. It uses Node 22.17 or newer and looks for Playwright’s cached Chrome for Testing binary. Set `GOTHAM_CHROME` to override the executable path.
+Gotham's macOS desktop app is built natively in Blood with Metal rendering and a bundled Rust worker (`gotham desktop-stdio`). See [blood/README.md](blood/README.md) for full build, test, Nix App Store, and release signing details.
 
-Vite updates both interfaces, WXT reloads the extension, and Rust changes rebuild and restart the affected processes. Quit the packaged app first so the development app can own the recorder. Press Ctrl+C to stop the session. Packaging changes such as Control Center still need `bun run desktop`.
+Install JS dependencies for the extension and landing page with `bun install --frozen-lockfile`. On Apple Silicon macOS in the Nix shell:
 
-## Local prototype
+- Run `bun run blood` (or `bun run dev`) to build and launch `target/release/Gotham Blood.app`.
+- Run `bun run blood:build` (or `bun run desktop`) to build the ad-hoc signed app bundle without launching it.
+- Run `bun run blood:test` and `cargo test --locked` to run Blood and Rust tests.
+- For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run blood`.
 
-Install dependencies with `bun install --frozen-lockfile`. On macOS, run `bun run dev` for the Tauri desktop app with Vite live reload. Run `bun run desktop` to package `target/release/bundle/macos/Gotham.app`. Both Rust packages share the workspace lockfile and target directory. The desktop app calls the Rust library through Tauri commands. The shared navigation and toolbar use Effect UI and StyleX. The existing page views still use JavaScript and CSS.
+For headless API/mobile/extension access without opening the macOS window, run `bun run serve` (`cargo run --locked -- serve`). Use `GOTHAM_PORT` to change the server port (default `4781`) or `GOTHAM_DATA` to choose another data directory in either mode.
 
-For browser access, run `bun run start` and open [Gotham](http://127.0.0.1:4781). This builds the frontend into `dist` and starts Axum. Rebuild with `bun run build` after frontend edits and refresh the browser. Use `GOTHAM_PORT` to change the browser server port or `GOTHAM_DATA` to choose another data directory in either mode.
+The Rust server binds to IPv4 loopback only. Tasks, answers, project outcomes and ratings live in `~/.gotham/gotham.sqlite` by default. Keep that folder private. It is an ordinary SQLite database. Opening the Mac app at login is optional.
 
-The Rust server binds to IPv4 loopback only. Tasks, answers, project outcomes and ratings live in `~/.gotham/gotham.sqlite` by default. Keep that folder private. It is an ordinary SQLite database. This prototype has no login or remote access and should stay on loopback. Opening the Mac app at login is optional.
-
-- **Today** starts with four editable suggestions. Set your available time to reorder the queue. An active focus stays first. Due and priority work outrank time fit. Within a tier, personal inputs precede starter suggestions, stalled projects get a boost, and less recently completed projects win ties. Focus time shows the current session. Tomorrow hides a task until the next local day.
 - **Inbox** surfaces pending Tier 2 agent proposals for one-click approval or rejection, recent automated decisions with one-click undo, bucket sync and brief generation, open commitments, and full-text search across every synced source.
-- **Tasks** lets you add, search, complete and restore work. Select “This needs a decision” to record an answer and its reasoning at completion. Search those answers under Decisions. The Google Tasks importer accepts JSON with an `items` array of tasks or lists containing tasks, or a top-level array. It copies open tasks into one selected project with a 30-minute estimate. Existing IDs are skipped. There is no live Google connection or write-back.
-- **Calendar** maps out daily and weekly activity on a color-coded 24-hour timeline, combining Gotham focus sessions, Chrome extension samples, Mac desktop capture (when enabled) and manual logs. Any unaccounted elapsed time is marked Unknown and can be logged in one click, and sleep intervals can be logged manually or imported from JSON.
-- **Projects** lets you pause work and record an outcome for the current Monday–Sunday week. Advanced and reached outcomes require evidence. A task completion alone does not count as a verified outcome.
-- **Library** reads local Git branches from checkouts up to four levels below `~/code`, plus local Codex, T3 Code, OpenCode and Claude Code metadata. It reads session titles or filenames and paths, with no transcript analysis. Sources can overlap. Database layouts are version-dependent. Load GitHub reads repository metadata using your signed-in `gh` CLI. Results stay in the page until you create a task from one.
-- **Review** tracks recorded interactions and feedback separately from project progress. Ratings are editable per task per local day. The same issue reported on two days in a week suggests a change. The prototype uses explicit rules, with no external model calls, notifications or automatic changes to those rules.
+- **Plan** manages tasks, projects, focus sessions, and deferrals.
+- **Events & Read-only SQL** searches across every synced source with FTS5 or runs read-only SQLite queries against the local bucket.
+- **Ontology & Dossier** connects people, projects, tools, organizations, places, accounts, and commitments to underlying events.
+- **Calendar, Sleep & Meals** maps daily/weekly activity, Chrome extension samples, sleep sessions, and meal logs.
+- **Connectors** connects, disconnects, and syncs external OAuth accounts into the local bucket.
+- **Settings** manages appearance, open-at-login, background activity capture, Accessibility permissions, and software updates.
 
-Packaging the Mac app requires Xcode 26 or newer. On macOS 26 or newer, open the packaged app once, then use Edit Controls in Control Center to add Gotham. The control uses the system hourglass symbol. The menu bar uses a monochrome outline that adapts to its background.
+Edit [the eye icon source](assets/icon-source.png) or [the menu bar SVG](assets/menu.svg) and run `sh scripts/icons.sh` to regenerate the app, menu bar, landing page, and browser extension icons. Rebuild the desktop and extension packages after regenerating them.
 
-Edit [the eye icon source](assets/icon-source.png) or [the menu bar SVG](assets/menu.svg) and run `sh scripts/icons.sh` to regenerate the app, menu bar, website tab and browser extension icons. Rebuild the desktop and extension packages after regenerating them.
-
-Run `bun run check`, `cargo test --workspace --locked` and `cargo clippy --workspace --locked --all-targets -- -D warnings`. For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run dev`. The app uses Arial and bundles a subset of [Lucide](web/public/lucide-LICENSE) locally.
+Run `bun run check`, `bun run blood:test`, `cargo test --locked`, and `cargo clippy --locked --all-targets -- -D warnings`.
 
 ## Personal intelligence (Bucket, Ontology, MCP, Decisions)
 
@@ -86,21 +85,19 @@ Site activity starts off. Start sampling requests tab and idle access. Once per 
 
 Stop sampling and Clear site history in the extension to erase samples for the whole connected workspace. Mac capture controls are independent. Changing destinations turns sampling off. Gotham stores at most one sample per minute in gotham.sqlite and retains samples and synced hourly summaries until you clear site history. Saved tasks remain until deleted separately.
 
-Run `bun test web extension` for frontend tests.
+Run `bun test extension` for extension tests.
 
 ## Background activity on macOS
 
-Open Activity in the Mac app and choose Start capture. Closing the window leaves Gotham running. The menu bar shows capture status and offers Open Gotham, Pause capture or Start capture, and Quit Gotham. Pause persists across launches. Quit stops the process but keeps the capture preference. Open at login uses the packaged app on macOS 13 or later. To disable it, turn it off in Activity or in System Settings → General → Login Items.
+Open **Settings** in the Mac app (or click the menu bar icon) and choose **Start capture**. Closing the window leaves Gotham running in the menu bar. The menu bar shows capture status and offers **Open Gotham**, **Sync local**, **Pause capture** / **Start capture**, and **Quit Gotham**. Pause persists across launches. Quit stops the process but keeps the capture preference. Open at login uses `SMAppService` on macOS 13 or later; toggle it in **Settings** or in System Settings → General → Login Items.
 
-To start a fresh packaged instance quietly with capture enabled, run `open -g ~/Applications/Gotham.app --args --background --capture` if installed there. Launch arguments only apply at process startup. One desktop process owns each workspace. To develop alongside the installed app, run `GOTHAM_DATA=$(mktemp -d) bun run dev`.
+To start a fresh packaged instance quietly with capture enabled, run `open -g ~/Applications/Gotham\ Blood.app --args --background --capture` if installed there. Launch arguments only apply at process startup. One desktop process owns each workspace's recorder and extension bridge. To develop alongside the installed app, run `GOTHAM_DATA=$(mktemp -d) bun run blood`.
 
 The recorder checks the foreground app every five seconds and on workspace changes. It stores app names and bundle identifiers, sleep and wake markers, locked or display-off intervals, and idle time after two minutes without input. Active time estimates foreground use. Reading without input can look idle. Gaps over 15 seconds split intervals. A day uses the Mac’s current local time zone. Multiple quick switches can be missed. Passwords, Keychain Access and selected third-party password managers are marked excluded. Those exclusions do not cover sensitive content in other apps.
 
 Window titles are off by default and require Accessibility permission. They can reveal private browsing or document names. Disabling titles stops future collection. Clear history deletes all recorded intervals, including titles, and leaves capture settings unchanged. Pause first to keep the history empty.
 
 The desktop recorder uses a separate owner-only SQLite file at `~/.gotham/activity.sqlite` or inside `GOTHAM_DATA`. It is unencrypted and may be included in system backups. Gotham keeps intervals until you clear activity history. Clearing also removes any copies synced to gotham.sqlite. The browser server does not expose this database. No screenshots, typed text, clipboard contents or remote uploads are part of this recorder.
-
-Run `bun test web` for the daily time calculations in addition to the checks above.
 
 ## Android app (NitroUI)
 

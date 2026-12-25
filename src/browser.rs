@@ -280,11 +280,7 @@ fn is_extension_origin(headers: &HeaderMap) -> bool {
 }
 
 fn no_store_json(value: Value) -> Response {
-    (
-        [(header::CACHE_CONTROL, "no-store")],
-        Json(value),
-    )
-        .into_response()
+    ([(header::CACHE_CONTROL, "no-store")], Json(value)).into_response()
 }
 
 fn parse_client_data(
@@ -536,7 +532,10 @@ async fn pair_page(
         .and_then(|v| v.to_str().ok())
         .is_some_and(|h| h == state.host)
     {
-        let target = format!("{}/browser/pair?session={session_id}", state.localhost_origin);
+        let target = format!(
+            "{}/browser/pair?session={session_id}",
+            state.localhost_origin
+        );
         return Ok(Redirect::temporary(&target).into_response());
     }
     if !valid_localhost_host(&state, &headers) {

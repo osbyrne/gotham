@@ -5,10 +5,10 @@
 }:
 stdenvNoCC.mkDerivation rec {
   pname = "gotham-blood";
-  version = "0.1.0";
+  version = "0.2.0";
   src = fetchurl {
     url = "https://github.com/osbyrne/gotham/releases/download/v${version}/Gotham-Blood-${version}-macos-arm64.dmg";
-    sha256 = "0bf9b4b3f67dc3b7cac0c42e2fe901494b7e3a7190c8878989e6361ffd8ffb36";
+    sha256 = "c1c56b4dcede867e77d7884d78e44511e4a949ed2a2e0618556766a9c66f6dfb";
   };
 
   unpackPhase = ''
