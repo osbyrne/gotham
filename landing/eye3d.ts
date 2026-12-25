@@ -17,7 +17,7 @@ function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x181c22);
+  envScene.background = new THREE.Color(0x000000);
 
   const addPanel = (
     color: number,
@@ -39,11 +39,10 @@ function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
 
   // Match Blender's CorneaCatchlight, CorneaSparkle, and WetEnvironmentStrip
   // Blender (X, Y, Z) -> Three.js (X, Z, -Y)
-  addPanel(0xfffcf5, 5.5, 0.95, 0.95, [-1.85, 1.85, 3.85]); // CorneaCatchlight (upper-left square)
-  addPanel(0xe6f5ff, 4.5, 0.24, 0.24, [1.65, -1.35, 3.85]); // CorneaSparkle (lower-right pinpoint)
-  addPanel(0xd9ebff, 2.2, 4.2, 0.85, [0.3, 3.4, 2.5]); // WetEnvironmentStrip (top curved strip)
-  addPanel(0xffe0d1, 1.6, 2.4, 2.4, [2.3, 1.2, -2.3]); // RimLight_Right
-  addPanel(0xd1e6ff, 0.9, 2.4, 2.4, [-2.6, -1.4, -2.2]); // RimLight_Left
+  addPanel(0xfffcf5, 6.0, 0.9, 0.9, [-1.85, 1.85, 3.85]); // CorneaCatchlight (upper-left square)
+  addPanel(0xeef7ff, 5.0, 0.22, 0.22, [1.65, -1.35, 3.85]); // CorneaSparkle (lower-right pinpoint)
+  addPanel(0xd9ebff, 2.0, 4.0, 0.8, [0.3, 3.4, 2.5]); // WetEnvironmentStrip (top curved strip)
+  addPanel(0xff9c7a, 0.85, 2.2, 2.2, [2.3, 1.2, -2.3]); // RimLight_Right warm reflection
 
   const target = pmrem.fromScene(envScene, 0.02);
 
@@ -84,8 +83,8 @@ function configureEyeMaterials(root: THREE.Object3D): void {
       obj.renderOrder = 1;
       if (mat instanceof THREE.MeshStandardMaterial) {
         mat.transparent = false;
-        mat.roughness = 0.45;
-        mat.envMapIntensity = 0.35;
+        mat.roughness = 0.5;
+        mat.envMapIntensity = 0.12;
       }
       return;
     }
@@ -95,8 +94,8 @@ function configureEyeMaterials(root: THREE.Object3D): void {
       if (mat instanceof THREE.MeshStandardMaterial) {
         mat.transparent = true;
         mat.depthWrite = false;
-        mat.roughness = 0.36;
-        mat.envMapIntensity = 0.45;
+        mat.roughness = 0.38;
+        mat.envMapIntensity = 0.18;
       }
       return;
     }
@@ -107,8 +106,8 @@ function configureEyeMaterials(root: THREE.Object3D): void {
         mat.vertexColors = true;
         mat.transparent = true;
         mat.depthWrite = true;
-        mat.roughness = 0.26;
-        mat.envMapIntensity = 0.5;
+        mat.roughness = 0.32;
+        mat.envMapIntensity = 0.15;
       }
       return;
     }
@@ -119,8 +118,9 @@ function configureEyeMaterials(root: THREE.Object3D): void {
         mat.vertexColors = true;
         mat.transparent = true;
         mat.depthWrite = false;
-        mat.roughness = 0.16;
-        mat.envMapIntensity = 0.6;
+        mat.color.setHex(0xd8c2be);
+        mat.roughness = 0.22;
+        mat.envMapIntensity = 0.15;
         mat.polygonOffset = true;
         mat.polygonOffsetFactor = -1;
       }
@@ -139,13 +139,13 @@ function configureEyeMaterials(root: THREE.Object3D): void {
       // black alpha pixels outside ScleraCore's silhouette)
       obj.material = new THREE.MeshPhysicalMaterial({
         color: 0x000000,
-        roughness: 0.014,
+        roughness: 0.012,
         metalness: 0,
         ior: 1.376,
         reflectivity: 1,
         clearcoat: 1,
-        clearcoatRoughness: 0.01,
-        envMapIntensity: 1.35,
+        clearcoatRoughness: 0.008,
+        envMapIntensity: 1.25,
         transparent: true,
         opacity: 1,
         blending: THREE.CustomBlending,
@@ -198,7 +198,7 @@ export function mountEye3D(canvas: HTMLCanvasElement, options: MountEye3DOptions
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.92;
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
@@ -210,23 +210,24 @@ export function mountEye3D(canvas: HTMLCanvasElement, options: MountEye3DOptions
   camera.position.set(0, 0, 5.55);
   camera.lookAt(0, 0, 0);
 
-  // Studio lights mirroring gotham-eye.blend
-  const ambient = new THREE.HemisphereLight(0xf5f8ff, 0x261d1c, 0.55);
+  // High-contrast studio lights mirroring gotham-eye.blend with warm shadow bounce
+  // to approximate Cycles subsurface scattering on the sclera
+  const ambient = new THREE.HemisphereLight(0xfff6f2, 0x3a100c, 0.22);
   scene.add(ambient);
 
-  const keyLight = new THREE.DirectionalLight(0xfffaf0, 2.5);
+  const keyLight = new THREE.DirectionalLight(0xfffaf2, 2.35);
   keyLight.position.set(-2.75, 2.15, 2.15);
   scene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight(0xdbeaff, 0.75);
+  const fillLight = new THREE.DirectionalLight(0xb85848, 0.22);
   fillLight.position.set(2.8, -1.6, 2.6);
   scene.add(fillLight);
 
-  const rimRight = new THREE.DirectionalLight(0xffe0d1, 1.5);
+  const rimRight = new THREE.DirectionalLight(0xd96846, 0.95);
   rimRight.position.set(2.3, 1.2, -2.3);
   scene.add(rimRight);
 
-  const rimLeft = new THREE.DirectionalLight(0xd1e6ff, 0.55);
+  const rimLeft = new THREE.DirectionalLight(0x9ab8d8, 0.25);
   rimLeft.position.set(-2.6, -1.4, -2.2);
   scene.add(rimLeft);
 
