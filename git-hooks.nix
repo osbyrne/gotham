@@ -3,7 +3,7 @@
   git-hooks,
   system,
   rust ? null,
-  src ? ./..,
+  src ? ./.,
   includeNodeModulesHooks ? true,
 }:
 let

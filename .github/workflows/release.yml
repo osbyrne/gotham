@@ -1,0 +1,146 @@
+name: Release Gotham Blood
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional version override for manual build (defaults to Cargo.toml)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & Release macOS DMG (Apple Silicon)
+    runs-on: macos-26
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Determine version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            VERSION="${REF_NAME#v}"
+          elif [[ -n "$INPUT_VERSION" ]]; then
+            VERSION="${INPUT_VERSION#v}"
+          else
+            VERSION="$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)"
+          fi
+          [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-[a-zA-Z0-9.-]+)?$ ]] || exit 1
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Run Blood and Rust tests
+        run: |
+          ./scripts/blood.sh test
+          cargo test --locked
+
+      - name: Build app bundle and package DMG
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ./scripts/blood.sh build
+          APP="target/release/Gotham Blood.app"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
+          codesign --force --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+
+          mkdir -p dist
+          DMG="dist/Gotham-Blood-${VERSION}-macos-arm64.dmg"
+          STAGING="$(mktemp -d)"
+          trap 'rm -rf "$STAGING"' EXIT
+          cp -R "$APP" "$STAGING/"
+          ln -s /Applications "$STAGING/Applications"
+          hdiutil create -volname "Gotham Blood" -srcfolder "$STAGING" -ov -format UDZO "$DMG"
+          hdiutil verify "$DMG"
+
+      - name: Check Ed25519 signing secret
+        id: signing
+        env:
+          MAC_APP_UPDATE_KEY: ${{ secrets.MAC_APP_UPDATE_KEY }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [[ -n "$MAC_APP_UPDATE_KEY" ]]; then
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$REF_TYPE" == "tag" ]]; then
+            echo "::error::Missing MAC_APP_UPDATE_KEY secret in osbyrne/gotham repository settings"
+            exit 1
+          else
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sign release assets with Ed25519
+        if: steps.signing.outputs.has_key == 'true'
+        uses: osbyrne/mac-app-updater@0c6c3ff676800a56ad4e07527d7d930244d2eedc
+        env:
+          MAC_APP_UPDATE_KEY: ${{ secrets.MAC_APP_UPDATE_KEY }}
+        with:
+          directory: dist
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: Gotham-Blood-${{ steps.version.outputs.version }}-macos-arm64
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            ARGS=(--title "Gotham Blood $VERSION" --generate-notes)
+            if [[ "$TAG" == *-* ]]; then
+              ARGS+=(--prerelease)
+            fi
+            gh release create "$TAG" dist/* "${ARGS[@]}"
+          fi
+
+      - name: Pin verified release image on trunk
+        if: github.ref_type == 'tag' && !contains(github.ref_name, '-')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git fetch origin trunk
+          git switch --detach FETCH_HEAD
+          rm -rf published
+          DMG="Gotham-Blood-${VERSION}-macos-arm64.dmg"
+          gh release download "$TAG" --pattern "$DMG" --dir published
+          python3 scripts/pin-macos-release.py "$TAG" "published/$DMG" "dist/$DMG"
+          git add blood/desktop/prebuilt.nix
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Pin Gotham Blood $TAG prebuilt image for Nix"
+            git push origin HEAD:trunk
+          fi

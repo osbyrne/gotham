@@ -66,7 +66,7 @@
           rust,
         }:
         {
-          landing-git-hooks = import ./landing/git-hooks.nix {
+          landing-git-hooks = import ./git-hooks.nix {
             inherit
               pkgs
               git-hooks
@@ -94,7 +94,7 @@
           rust,
         }:
         let
-          landingHooks = import ./landing/git-hooks.nix {
+          landingHooks = import ./git-hooks.nix {
             inherit
               pkgs
               git-hooks

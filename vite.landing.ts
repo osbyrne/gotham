@@ -10,5 +10,18 @@ export default defineConfig({
     outDir: "../.output/landing",
     emptyOutDir: true,
     cssCodeSplit: false,
+    chunkSizeWarningLimit: 700,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "three",
+              test: /node_modules\/three/,
+            },
+          ],
+        },
+      },
+    },
   },
 });

@@ -19,6 +19,9 @@ fi
 export PATH="$sdk:$PATH"
 export BLOOD_CC=/usr/bin/clang
 export SDKROOT=$(/usr/bin/xcrun --sdk macosx --show-sdk-path)
+if [ -f "$root/blood/desktop/package.lock" ]; then
+  (cd "$root/blood/desktop" && blood pkg fetch)
+fi
 case "${1:-run}" in
   test)
     (cd blood/shared && blood test)

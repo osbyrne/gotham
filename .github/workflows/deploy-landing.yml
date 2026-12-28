@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - trunk
+    paths:
+      - "landing/**"
+      - "vite.landing.ts"
+      - "alchemy.run.ts"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/deploy-landing.yml"
   workflow_dispatch:
 
 concurrency:
@@ -17,6 +24,7 @@ jobs:
   deploy:
     name: Deploy to gotham.osbyrne.workers.dev
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: production
       url: https://gotham.osbyrne.workers.dev
@@ -27,7 +35,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.4.5
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -38,8 +46,19 @@ jobs:
       - name: Run landing page tests
         run: bun test landing
 
+      - name: Verify Cloudflare credentials
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?Missing CLOUDFLARE_API_TOKEN secret}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing CLOUDFLARE_ACCOUNT_ID secret or variable}"
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
       - name: Deploy with Alchemy
         run: bun x alchemy deploy --stage prod --yes --no-input --adopt
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Verify live deployment
+        run: curl -fsSL https://gotham.osbyrne.workers.dev | grep -qi "Gotham"
