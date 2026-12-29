@@ -14,6 +14,7 @@ if [ ! -x "$sdk/blood" ]; then
   archive="blood-$version-macos-arm64.tar.gz"
   curl -fsSL "https://github.com/anomalyco/blood/releases/download/v$version/$archive" -o "$tmp/$archive"
   (cd "$tmp" && echo "c25990eff1787df0a1be04a66173f5f46c32d0c9c90766ec3b28a70d6f17d5c4  $archive" | shasum -a 256 -c - && tar -xzf "$archive" && unlink "$archive")
+  rm -rf "$sdk"
   mv "$tmp" "$sdk"
 fi
 export PATH="$sdk:$PATH"
