@@ -41,7 +41,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Type-check landing page
-        run: bun x tsc -p landing/tsconfig.json --noEmit
+        run: bun x tsrs -p landing/tsconfig.json --noEmit
 
       - name: Run landing page tests
         run: bun test landing

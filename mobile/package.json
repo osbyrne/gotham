@@ -20,12 +20,12 @@
     "start": "nitro-ui start",
     "ios": "nitro-ui ios",
     "android": "nitro-ui android",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "android:setup": "sdkmanager --sdk_root=\"${ANDROID_HOME:?Set ANDROID_HOME}\" --package_file=android/sdk-packages.txt",
     "android:clean": "rm -rf .nitro/android/cxx .nitro/android/runtime-build android/app/build android/app/.cxx android/build android/.gradle"
   },
   "devDependencies": {
     "@types/react": "19.3.0",
-    "typescript": "7.0.2"
+    "tsrs": "^7.1.0"
   }
 }

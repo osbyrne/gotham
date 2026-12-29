@@ -41,7 +41,7 @@ git-hooks.lib.${system}.run {
       enable = includeNodeModulesHooks;
       name = "landing-typescript";
       description = "Type-check landing page with TypeScript";
-      entry = "${pkgs.bun}/bin/bun x tsc -p landing/tsconfig.json --noEmit";
+      entry = "${pkgs.bun}/bin/bun x tsrs -p landing/tsconfig.json --noEmit";
       files = landingTriggerFiles;
       pass_filenames = false;
     };
