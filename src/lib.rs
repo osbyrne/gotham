@@ -1,6 +1,4 @@
-#[cfg(feature = "server")]
 pub mod browser;
-#[cfg(feature = "server")]
 pub mod vision;
 
 pub mod analysis;

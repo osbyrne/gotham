@@ -4,14 +4,22 @@
 
 Gotham helps me choose what deserves my attention and keep several projects moving in parallel. Its first screen answers “What’s the next decision to make or thing to do?”
 
+## Native macOS app (SwiftUI + Liquid Glass)
+
+Gotham's macOS desktop frontend in [macos/](macos/) is built natively with SwiftUI and Liquid Glass (macOS 26+) and bundles the Rust worker (`gotham desktop-stdio --services`). On Apple Silicon macOS in the Nix shell:
+
+- Run `bun run macos` to build and launch `target/release/Gotham.app`.
+- Run `bun run macos:build` to build and ad-hoc sign `target/release/Gotham.app` without launching it.
+- Run `bun run macos:test` to run the SwiftUI state/protocol unit tests.
+
 ## Native macOS app (Blood)
 
 Gotham's macOS desktop app is built natively in Blood with Metal rendering and a bundled Rust worker (`gotham desktop-stdio`). See [blood/README.md](blood/README.md) for full build, test, Nix App Store, and release signing details.
 
 Install JS dependencies for the extension and landing page with `bun install --frozen-lockfile`. On Apple Silicon macOS in the Nix shell:
 
-- Run `bun run blood` (or `bun run dev`) to build and launch `target/release/Gotham Blood.app`.
-- Run `bun run blood:build` (or `bun run desktop`) to build the ad-hoc signed app bundle without launching it.
+- Run `bun run blood` to build and launch `target/release/Gotham Blood.app`.
+- Run `bun run blood:build` to build the ad-hoc signed app bundle without launching it.
 - Run `bun run blood:test` and `cargo test --locked` to run Blood and Rust tests.
 - For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run blood`.
 
@@ -75,7 +83,7 @@ Run `bun run extension` to build with WXT after installing dependencies. At `chr
 
 Use `bun run extension:dev` for WXT live reload in a development browser. Run `bun run extension:zip` to build a versioned Chrome archive in `.output`.
 
-Start Gotham locally (either the Mac app on port `4782` or the web server on port `4781`) and click the extension icon. The extension detects the running local app automatically. If neither is running, it shows **Disconnected** and asks you to run the app.
+Start Gotham locally (either the Mac app on port `4782` or the headless server on port `4781`) and click the extension icon. The extension detects the running local app automatically. If neither is running, it shows **Disconnected** and asks you to run the app.
 
 The first time a browser connects, Gotham opens a `localhost` pairing window and asks you to create or verify a Passkey (such as Touch ID). Once verified, the extension stores the workspace token in local Chrome storage and connects automatically on future opens. To revoke access, stop Gotham for that workspace, remove `~/.gotham/browser.key`, and restart (or click **Disconnect** in the extension header).
 
@@ -118,7 +126,7 @@ The setup command installs the packages in `android/sdk-packages.txt`, including
 
 After the build finishes, run `bun run android:clean` from `mobile/` to remove local Gradle and NitroUI build output, including APKs. The next build recompiles native code. Shared SDK packages and Gradle caches stay installed.
 
-- **Pair with Gotham**: Gotham keeps its web UI on `127.0.0.1` and opens a mobile-only endpoint on LAN port `4784` (configurable via `GOTHAM_MOBILE_PORT` and `GOTHAM_MOBILE_HOST`, or `GOTHAM_MOBILE_PORT=0` to disable), authenticated with `~/.gotham/mobile.key` (or `$GOTHAM_DATA/mobile.key`). Open **Health** in Gotham web or desktop and tap **Scan QR Code to Pair** in the Android app's **Server** tab over the same Wi-Fi network. On the Android emulator you can also point manually to `http://10.0.2.2:4781`.
+- **Pair with Gotham**: Gotham keeps its local bridges on `127.0.0.1` and opens a mobile-only endpoint on LAN port `4784` (configurable via `GOTHAM_MOBILE_PORT` and `GOTHAM_MOBILE_HOST`, or `GOTHAM_MOBILE_PORT=0` to disable), authenticated with `~/.gotham/mobile.key` (or `$GOTHAM_DATA/mobile.key`). Open **Health** in the Mac app and tap **Scan QR Code to Pair** in the Android app's **Server** tab over the same Wi-Fi network. On the Android emulator you can also point manually to `http://10.0.2.2:4781`.
 - **Sleep and opt-in breathing listening**: Passive sleep schedule estimation uses overnight screen-off transitions without opening the microphone. Breathing pattern listening is off by default; it only starts a `microphone` foreground service with a persistent notification and one-tap **Stop listening** control when you start a breathing session or arm a bedtime window, processes audio strictly in memory on-device, and can auto-stop when the phone unlocks.
 - **Meal photos and nutrition estimation**: Captured or picked meal photos are scaled on-device, queued offline if the server is unreachable, and uploaded to `/mobile/meals` with the confirmed eating time and optional note. Configure vision analysis on the server with `GEMINI_API_KEY`, `OPENAI_API_KEY` (and optional `GOTHAM_VISION_URL`), or `OLLAMA_HOST` / `GOTHAM_OLLAMA_URL` (override with `GOTHAM_VISION_PROVIDER` and `GOTHAM_VISION_MODEL`, or set `GOTHAM_VISION_PROVIDER=none` to keep meals `pending`).
 

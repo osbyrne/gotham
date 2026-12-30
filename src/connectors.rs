@@ -10,7 +10,6 @@ use std::sync::{
     atomic::{AtomicU16, Ordering},
 };
 
-#[cfg(feature = "server")]
 use axum::{
     Router,
     extract::{Path as AxumPath, Query, State},
@@ -18,14 +17,11 @@ use axum::{
     response::{Html, IntoResponse},
     routing::get,
 };
-#[cfg(feature = "server")]
 use reqwest::Client;
-#[cfg(feature = "server")]
 use ring::{
     digest,
     rand::{SecureRandom, SystemRandom},
 };
-#[cfg(feature = "server")]
 use std::time::Duration;
 
 pub const DEFAULT_OAUTH_PORT: u16 = 4785;
@@ -478,7 +474,6 @@ fn record_error(db: &Connection, provider: &str, message: &str) {
     );
 }
 
-#[cfg(feature = "server")]
 fn random_url_token(byte_len: usize) -> Result<String> {
     let rng = SystemRandom::new();
     let mut buf = vec![0u8; byte_len];
@@ -487,7 +482,6 @@ fn random_url_token(byte_len: usize) -> Result<String> {
     Ok(URL_SAFE_NO_PAD.encode(&buf))
 }
 
-#[cfg(feature = "server")]
 pub fn pkce_s256_challenge(verifier: &str) -> String {
     let hash = digest::digest(&digest::SHA256, verifier.as_bytes());
     URL_SAFE_NO_PAD.encode(hash.as_ref())
@@ -515,7 +509,6 @@ fn build_query(pairs: &[(&str, &str)]) -> String {
         .join("&")
 }
 
-#[cfg(feature = "server")]
 pub fn start_oauth(db: &Connection, provider: &str) -> Result<Value> {
     let spec = provider_spec(provider)?;
     let stored = load_stored(db, spec.id)?;
@@ -598,7 +591,6 @@ pub fn start_oauth(db: &Connection, provider: &str) -> Result<Value> {
     }))
 }
 
-#[cfg(feature = "server")]
 #[derive(Debug, Deserialize)]
 struct CallbackQuery {
     code: Option<String>,
@@ -607,7 +599,6 @@ struct CallbackQuery {
     error_description: Option<String>,
 }
 
-#[cfg(feature = "server")]
 fn callback_html(ok: bool, title: &str, detail: &str) -> Html<String> {
     let color = if ok { "#16a34a" } else { "#dc2626" };
     let esc = |s: &str| {
@@ -643,7 +634,6 @@ fn callback_html(ok: bool, title: &str, detail: &str) -> Html<String> {
     ))
 }
 
-#[cfg(feature = "server")]
 async fn oauth_callback_handler(
     State(workspace): State<Workspace>,
     AxumPath(provider): AxumPath<String>,
@@ -737,7 +727,6 @@ async fn oauth_callback_handler(
     }
 }
 
-#[cfg(feature = "server")]
 async fn exchange_code_and_store(
     workspace: &Workspace,
     provider: &str,
@@ -913,7 +902,6 @@ async fn exchange_code_and_store(
     Ok(account_label)
 }
 
-#[cfg(feature = "server")]
 async fn fetch_account_identity(
     client: &Client,
     provider: &str,
@@ -971,7 +959,6 @@ async fn fetch_account_identity(
     }
 }
 
-#[cfg(feature = "server")]
 async fn ensure_fresh_token(
     client: &Client,
     workspace: &Workspace,
@@ -1123,7 +1110,6 @@ fn ingest_connector_batch(
     Ok((events.len(), entities.len()))
 }
 
-#[cfg(feature = "server")]
 pub async fn sync_provider(workspace: &Workspace, provider: &str) -> Result<ConnectorSyncResult> {
     let spec = provider_spec(provider)?;
     let client = Client::builder()
@@ -1171,7 +1157,6 @@ pub async fn sync_provider(workspace: &Workspace, provider: &str) -> Result<Conn
     }
 }
 
-#[cfg(feature = "server")]
 async fn fetch_google(
     client: &Client,
     workspace: &Workspace,
@@ -1445,7 +1430,6 @@ async fn fetch_google(
     Ok((events, entities, edges))
 }
 
-#[cfg(feature = "server")]
 async fn fetch_github(
     client: &Client,
     workspace: &Workspace,
@@ -1587,7 +1571,6 @@ async fn fetch_github(
     Ok((events, entities, edges))
 }
 
-#[cfg(feature = "server")]
 async fn fetch_slack(
     client: &Client,
     token: &str,
@@ -1724,7 +1707,6 @@ async fn fetch_slack(
     Ok((events, entities, edges))
 }
 
-#[cfg(feature = "server")]
 async fn fetch_notion(
     client: &Client,
     workspace: &Workspace,
@@ -1821,7 +1803,6 @@ fn extract_notion_title(item: &Value) -> Option<String> {
     None
 }
 
-#[cfg(feature = "server")]
 async fn fetch_linear(
     client: &Client,
     workspace: &Workspace,
@@ -1954,7 +1935,6 @@ async fn fetch_linear(
     Ok((events, entities, edges))
 }
 
-#[cfg(feature = "server")]
 pub async fn handle(workspace: &Workspace, cmd: ConnectorCommand) -> Result<Value> {
     match cmd {
         ConnectorCommand::List => {
@@ -2019,14 +1999,12 @@ pub async fn handle(workspace: &Workspace, cmd: ConnectorCommand) -> Result<Valu
     }
 }
 
-#[cfg(feature = "server")]
 pub fn oauth_router(workspace: Workspace) -> Router {
     Router::new()
         .route("/oauth/callback/{provider}", get(oauth_callback_handler))
         .with_state(workspace)
 }
 
-#[cfg(feature = "server")]
 pub fn spawn_oauth_callback_server(workspace: Workspace) {
     let explicit_port = std::env::var("GOTHAM_OAUTH_PORT")
         .ok()
@@ -2104,7 +2082,6 @@ mod tests {
         Ok(())
     }
 
-    #[cfg(feature = "server")]
     #[test]
     fn start_oauth_builds_pkce_url_and_tracks_state() -> Result<()> {
         let db = store::open(Path::new(":memory:"))?;
@@ -2122,7 +2099,6 @@ mod tests {
         Ok(())
     }
 
-    #[cfg(feature = "server")]
     #[test]
     fn pkce_s256_matches_rfc7636_vector() {
         // RFC 7636 Appendix B test vector

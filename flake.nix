@@ -66,7 +66,7 @@
           rust,
         }:
         {
-          landing-git-hooks = import ./git-hooks.nix {
+          git-hooks = import ./git-hooks.nix {
             inherit
               pkgs
               git-hooks
@@ -94,7 +94,7 @@
           rust,
         }:
         let
-          landingHooks = import ./git-hooks.nix {
+          gitHooks = import ./git-hooks.nix {
             inherit
               pkgs
               git-hooks
@@ -113,10 +113,10 @@
               pkgs.oxlint
               pkgs.oxfmt
             ]
-            ++ landingHooks.enabledPackages;
+            ++ gitHooks.enabledPackages;
             RUST_SRC_PATH = "${rust}/lib/rustlib/src/rust/library";
             shellHook = ''
-              ${landingHooks.shellHook}
+              ${gitHooks.shellHook}
             '';
           };
         }

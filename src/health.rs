@@ -15,9 +15,7 @@ use std::{
 };
 use uuid::Uuid;
 
-#[cfg(feature = "server")]
 use crate::vision::{self, NutritionEstimate, VisionConfig};
-#[cfg(feature = "server")]
 use axum::{
     Json, Router,
     body::Body,
@@ -395,7 +393,6 @@ pub fn create_meal_entry(
     Ok((row, inserted == 1 && vision_configured))
 }
 
-#[cfg(feature = "server")]
 pub fn apply_nutrition_estimate(
     db: &mut Connection,
     meal_id: i64,
@@ -443,7 +440,6 @@ pub fn apply_nutrition_estimate(
     Ok(row)
 }
 
-#[cfg(feature = "server")]
 fn round1(value: f64) -> f64 {
     (value.max(0.0) * 10.0).round() / 10.0
 }
@@ -751,14 +747,8 @@ pub fn build_mobile_calendar(db: &mut Connection, start: i64, end: i64) -> Resul
     }))
 }
 
-#[cfg(feature = "server")]
 pub fn current_vision_provider_name() -> Option<&'static str> {
     VisionConfig::from_env().map(|c| c.provider.as_str())
-}
-
-#[cfg(not(feature = "server"))]
-pub fn current_vision_provider_name() -> Option<&'static str> {
-    None
 }
 
 impl Workspace {
@@ -841,7 +831,6 @@ impl Workspace {
     }
 }
 
-#[cfg(feature = "server")]
 pub fn spawn_meal_analysis(workspace: Workspace, meal_id: i64) {
     let Some(config) = VisionConfig::from_env() else {
         return;
@@ -886,7 +875,6 @@ pub fn spawn_meal_analysis(workspace: Workspace, meal_id: i64) {
     });
 }
 
-#[cfg(feature = "server")]
 pub fn handle_local_health(workspace: &Workspace, cmd: LocalHealthCommand) -> Result<Value> {
     match cmd {
         LocalHealthCommand::Read => workspace.health_summary(),
@@ -906,14 +894,12 @@ pub fn handle_local_health(workspace: &Workspace, cmd: LocalHealthCommand) -> Re
     }
 }
 
-#[cfg(feature = "server")]
 #[derive(Clone)]
 struct MobileState {
     workspace: Workspace,
     authorization: String,
 }
 
-#[cfg(feature = "server")]
 async fn mobile_auth(State(state): State<MobileState>, req: Request, next: Next) -> Response {
     let headers = req.headers();
     if headers.get(header::ORIGIN).is_some()
@@ -929,7 +915,6 @@ async fn mobile_auth(State(state): State<MobileState>, req: Request, next: Next)
     res
 }
 
-#[cfg(feature = "server")]
 async fn mobile_ping() -> Json<Value> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -942,14 +927,12 @@ async fn mobile_ping() -> Json<Value> {
     }))
 }
 
-#[cfg(feature = "server")]
 #[derive(Deserialize)]
 struct MobileCalendarQuery {
     start: i64,
     end: i64,
 }
 
-#[cfg(feature = "server")]
 async fn mobile_calendar(
     State(state): State<MobileState>,
     Query(query): Query<MobileCalendarQuery>,
@@ -965,7 +948,6 @@ async fn mobile_calendar(
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
 }
 
-#[cfg(feature = "server")]
 async fn mobile_summary(State(state): State<MobileState>) -> Result<Json<Value>, StatusCode> {
     tokio::task::spawn_blocking(move || {
         let mut db =
@@ -978,7 +960,6 @@ async fn mobile_summary(State(state): State<MobileState>) -> Result<Json<Value>,
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
 }
 
-#[cfg(feature = "server")]
 async fn mobile_sleep_upsert(
     State(state): State<MobileState>,
     Json(payload): Json<SleepUpsert>,
@@ -994,7 +975,6 @@ async fn mobile_sleep_upsert(
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
 }
 
-#[cfg(feature = "server")]
 async fn mobile_sleep_delete(
     State(state): State<MobileState>,
     AxumPath(id): AxumPath<i64>,
@@ -1010,7 +990,6 @@ async fn mobile_sleep_delete(
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
 }
 
-#[cfg(feature = "server")]
 async fn mobile_meal_upload(
     State(state): State<MobileState>,
     Json(payload): Json<MealUpload>,
@@ -1036,7 +1015,6 @@ async fn mobile_meal_upload(
     })))
 }
 
-#[cfg(feature = "server")]
 async fn mobile_meal_reanalyze(
     State(state): State<MobileState>,
     AxumPath(id): AxumPath<i64>,
@@ -1060,7 +1038,6 @@ async fn mobile_meal_reanalyze(
     })))
 }
 
-#[cfg(feature = "server")]
 async fn mobile_meal_delete(
     State(state): State<MobileState>,
     AxumPath(id): AxumPath<i64>,
@@ -1076,7 +1053,6 @@ async fn mobile_meal_delete(
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
 }
 
-#[cfg(feature = "server")]
 async fn mobile_meal_photo(
     State(state): State<MobileState>,
     AxumPath(id): AxumPath<i64>,
@@ -1098,7 +1074,6 @@ async fn mobile_meal_photo(
     Ok((headers, Body::from(bytes)).into_response())
 }
 
-#[cfg(feature = "server")]
 pub fn mobile_router(workspace: Workspace) -> Result<Router> {
     let authorization = format!("Bearer {}", mobile_token(&workspace)?);
     let state = MobileState {
@@ -1121,7 +1096,6 @@ pub fn mobile_router(workspace: Workspace) -> Result<Router> {
     Ok(routes)
 }
 
-#[cfg(feature = "server")]
 pub fn spawn_mobile_lan_server(workspace: Workspace) {
     let explicit_port = std::env::var("GOTHAM_MOBILE_PORT")
         .ok()
@@ -1307,7 +1281,6 @@ mod tests {
         Ok(())
     }
 
-    #[cfg(feature = "server")]
     #[tokio::test]
     async fn mobile_auth_requires_bearer_token_and_rejects_origin() -> Result<()> {
         let tmp = std::env::temp_dir().join(format!("gotham-auth-test-{}", Uuid::new_v4()));
