@@ -9,7 +9,7 @@ const CSP =
   "default-src 'self'; connect-src 'self' blob: https://api.github.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'";
 
 function safeAssetPath(pathname: string): string | null {
-  const rel = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+  const rel = pathname === "/gotham/" ? "gotham/index.html" : pathname.replace(/^\/+/, "");
   const normalized = normalize(rel);
   if (normalized.startsWith("..") || normalized.includes("\0")) return null;
   const full = resolve(OUT_DIR, normalized);
@@ -26,13 +26,14 @@ const serveLanding = Effect.scoped(
           port: PORT,
           async fetch(req) {
             const url = new URL(req.url);
+            if (url.pathname === "/" || url.pathname === "/gotham") return Response.redirect(new URL("/gotham/", url));
             const target = safeAssetPath(url.pathname);
             if (!target) return new Response("Bad Request", { status: 400 });
 
             const file = Bun.file(target);
             if (!(await file.exists())) {
-              const fallback = Bun.file(join(OUT_DIR, "index.html"));
-              if (url.pathname === "/" && (await fallback.exists())) {
+              const fallback = Bun.file(join(OUT_DIR, "gotham/index.html"));
+              if (url.pathname === "/gotham/" && (await fallback.exists())) {
                 return new Response(fallback, {
                   headers: {
                     "Cache-Control": "no-cache",
@@ -43,7 +44,7 @@ const serveLanding = Effect.scoped(
               return new Response("Not Found", { status: 404 });
             }
 
-            const immutable = url.pathname.startsWith("/assets/");
+            const immutable = url.pathname.startsWith("/gotham/assets/");
             return new Response(file, {
               headers: {
                 "Cache-Control": immutable ? "public, max-age=31536000, immutable" : "no-cache",

@@ -22,12 +22,12 @@ permissions:
 
 jobs:
   deploy:
-    name: Deploy to gotham.osbyrne.workers.dev
+    name: Deploy to osbyrne.me/gotham
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
       name: production
-      url: https://gotham.osbyrne.workers.dev
+      url: https://osbyrne.me/gotham
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -61,4 +61,4 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
       - name: Verify live deployment
-        run: curl -fsSL https://gotham.osbyrne.workers.dev | grep -qi "Gotham"
+        run: curl -fsSL https://osbyrne.me/gotham | grep -qi "Gotham"

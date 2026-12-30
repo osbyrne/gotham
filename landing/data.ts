@@ -8,7 +8,7 @@ export const FALLBACK_DOWNLOAD_URL = "https://github.com/osbyrne/gotham/releases
 export const LATEST_RELEASE_API = "https://api.github.com/repos/osbyrne/gotham/releases/latest";
 export const NIX_APP_STORE_URL =
   "nix-app-store://install?flake=github%3Aosbyrne%2Fgotham&name=Gotham";
-export const NIX_APP_STORE_SITE_URL = "https://nixappstore.osbyrne.workers.dev/";
+export const NIX_APP_STORE_SITE_URL = "https://osbyrne.me/nixappstore/";
 
 export interface GitHubReleaseResponse {
   readonly tag_name?: string;

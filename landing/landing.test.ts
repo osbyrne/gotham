@@ -59,16 +59,16 @@ describe("Gotham landing page", () => {
     expect(rendered.head).toContain(APP_TITLE);
     expect(rendered.html).toContain(`<h1`);
     expect(rendered.html).toContain(APP_TITLE);
-    expect(rendered.html).toContain(`src="/gotham.png"`);
+    expect(rendered.html).toContain(`src="/gotham/gotham.png"`);
     expect(rendered.html).toContain(`<canvas`);
     expect(rendered.html.indexOf(`>${APP_TITLE}</h1>`)).toBeLessThan(
-      rendered.html.indexOf(`src="/gotham.png"`),
+      rendered.html.indexOf(`src="/gotham/gotham.png"`),
     );
     expect(rendered.html).toContain(`href="${FALLBACK_DOWNLOAD_URL}"`);
     expect(rendered.html).toContain("Download Latest (.dmg)");
     expect(rendered.html).toContain(`href="${NIX_APP_STORE_URL.replaceAll("&", "&amp;")}"`);
     expect(rendered.html).toContain("Download with Nix App Store");
-    expect(rendered.html).toContain("/nix-app-store-icon.png");
+    expect(rendered.html).toContain("/gotham/nix-app-store-icon.png");
     expect(rendered.html).toContain(`href="${NIX_APP_STORE_SITE_URL}"`);
     expect(rendered.html).toContain("Curious about the Nix App Store?");
     expect(rendered.html).not.toContain("Lorem ipsum");

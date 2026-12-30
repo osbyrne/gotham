@@ -12,12 +12,19 @@ export default Alchemy.Stack(
     const stage = yield* Alchemy.Stage;
     const site = yield* Cloudflare.Website.StaticSite("Landing", {
       name: stage === "prod" ? "gotham" : `gotham-${stage}`,
+      workersDev: stage !== "prod",
+      routes:
+        stage === "prod"
+          ? [
+              { pattern: "osbyrne.me/gotham", zoneId: "0cb5a43c6c2deaef9350d35778c30df4" },
+              { pattern: "osbyrne.me/gotham/*", zoneId: "0cb5a43c6c2deaef9350d35778c30df4" },
+            ]
+          : [],
       command: "bun run landing:build",
       outdir: ".output/landing",
-      workersDev: true,
       assets: {
         htmlHandling: "auto-trailing-slash",
-        notFoundHandling: "single-page-application",
+        notFoundHandling: "none",
       },
       memo: {
         include: ["landing/**", "vite.landing.ts", "package.json", "tsconfig.json"],
@@ -30,7 +37,7 @@ export default Alchemy.Stack(
     });
 
     return {
-      url: site.url,
+      url: stage === "prod" ? "https://osbyrne.me/gotham/" : site.url,
     };
   }),
 );

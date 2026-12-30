@@ -7,7 +7,7 @@ export interface MountEye3DOptions {
   readonly onError?: (error: unknown) => void;
 }
 
-const DEFAULT_MODEL_URL = "/gotham-eye.glb";
+const DEFAULT_MODEL_URL = "/gotham/gotham-eye.glb";
 const MAX_GAZE_ANGLE = Math.PI / 2; // 90 deg at the viewport edges
 const DAMPING = 11;
 const FORWARD = new THREE.Vector3(0, 0, 1);

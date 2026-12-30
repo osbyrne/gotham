@@ -153,7 +153,7 @@ export const LandingPage = Html.component({
         h.div.class(stylex.props(styles.eyeStage).className).children(
           h.img
             .attrs({
-              src: "/gotham.png",
+              src: "/gotham/gotham.png",
               alt: APP_TITLE,
               width: "144",
               height: "144",
@@ -187,7 +187,7 @@ export const LandingPage = Html.component({
               .children(
                 h.img
                   .attrs({
-                    src: "/nix-app-store-icon.png",
+                    src: "/gotham/nix-app-store-icon.png",
                     alt: "",
                     width: "22",
                     height: "22",
