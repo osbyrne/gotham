@@ -11,8 +11,8 @@ path = "src/main.rs"
 [dependencies]
 anyhow = "1"
 axum = "0.8"
-base64 = "0.22"
-qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+base64 = "0.23"
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 ring = "0.17"
 rusqlite = { version = "0.44", features = ["bundled", "serde_json"] }
