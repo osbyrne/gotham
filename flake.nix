@@ -54,7 +54,7 @@
         );
     in
     {
-      packages.aarch64-darwin.default = nixpkgs.legacyPackages.aarch64-darwin.callPackage ./nix/app {
+      packages.aarch64-darwin.default = nixpkgs.legacyPackages.aarch64-darwin.callPackage ./nix/app.nix {
         inherit updater;
       };
 
