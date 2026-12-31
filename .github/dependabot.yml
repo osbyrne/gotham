@@ -4,6 +4,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 3
+      exclude:
+        - "osbyrne/app-updater"
     groups:
       actions:
         patterns:
@@ -26,3 +30,21 @@ updates:
       rust-dependencies:
         patterns:
           - "*"
+
+  - package-ecosystem: "nix"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+      exclude:
+        - "updater"
+    groups:
+      app-updater:
+        patterns:
+          - "updater"
+      nix-dependencies:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "updater"
