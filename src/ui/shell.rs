@@ -88,6 +88,10 @@ fn setup(s: &mut App, waker: rune::Waker) {
 fn poll(s: &mut App, _now: f64, tx: &mut Tx) -> bool {
     let mut changed = s.poll(tx);
     changed |= super::state::poll_services(s, tx);
+    if s.restart {
+        super::macos::tray_shutdown();
+        tx.quit();
+    }
     changed
 }
 

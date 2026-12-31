@@ -5,14 +5,14 @@ mod ui;
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    if args.first().map(String::as_str) == Some("app") {
-        ui::run(&args[1..])
-    } else if args.is_empty() || args == ["serve"] {
-        serve()
-    } else if args.first().map(String::as_str) == Some("desktop-stdio") {
-        desktop::run(&args[1..])
-    } else {
-        gotham::cli::run(args)
+    match args.first().map(String::as_str) {
+        // Launched from Finder or the dock (or bare on the command line): the desktop app.
+        None if args.is_empty() => ui::run(&["--services".to_owned()]),
+        Some("app") => ui::run(&args[1..]),
+        Some("serve") => serve(),
+        Some("desktop-stdio") => desktop::run(&args[1..]),
+        // LaunchServices may pass its own flags; treat unknown args like a plain launch.
+        _ => ui::run(&["--services".to_owned()]),
     }
 }
 

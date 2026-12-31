@@ -53,10 +53,8 @@ jobs:
           [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-[a-zA-Z0-9.-]+)?$ ]] || exit 1
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Run SwiftUI and Rust tests
-        run: |
-          ./scripts/macos.sh test
-          cargo test --locked
+      - name: Run Rust tests
+        run: cargo test --locked
 
       - name: Build app bundle and package DMG
         env:

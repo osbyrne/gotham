@@ -114,6 +114,8 @@ pub struct App {
     pub pending_clear: bool,
     pub login_enabled: Option<bool>,
     pub syncing: bool,
+    /// Set when the updater helper has taken over and Gotham should quit.
+    pub restart: bool,
     activity_replies: Option<std::sync::mpsc::Receiver<serde_json::Value>>,
     pending_login: Option<i64>,
     tray_ready: bool,
@@ -183,6 +185,7 @@ impl App {
             pending_clear: false,
             login_enabled: None,
             syncing: false,
+            restart: false,
             activity_replies: None,
             pending_login: None,
             tray_ready: false,
@@ -499,6 +502,21 @@ impl App {
         });
     }
 
+    /// Hands the update to the bundled helper; the app quits so it can install and relaunch.
+    pub fn install_update(&mut self, version: &str) {
+        let version = version.to_owned();
+        self.pending += 1;
+        self.latest.request("updates", move |_| {
+            (
+                "updates",
+                crate::desktop::updates::handle(crate::desktop::updates::Action::Install {
+                    version,
+                })
+                .map_err(|e| e.to_string()),
+            )
+        });
+    }
+
     /// Opens a URL in the default browser, for developer settings and docs.
     pub fn open_url(&mut self, url: &str) {
         let _ = std::process::Command::new("/usr/bin/open")
@@ -763,7 +781,12 @@ impl App {
             ("connectors", Ok(value)) | ("connector-cmd", Ok(value)) => {
                 self.connectors = Some(value)
             }
-            ("updates", Ok(value)) => self.updates = Some(value),
+            ("updates", Ok(value)) => {
+                if value["restart"] == true {
+                    self.restart = true;
+                }
+                self.updates = Some(value);
+            }
             ("evidence", Ok(value)) => self.evidence = Some(value),
             ("brief", Ok(_)) | ("mutate", Ok(_)) => {
                 // A mutation or generated brief: reload what the active tab shows.

@@ -70,18 +70,6 @@ fn check_status(helper: &Path, flake: &Path) -> Result<Value> {
     serde_json::from_str(&raw).map_err(|e| anyhow!("Unexpected updater response: {e}"))
 }
 
-fn verify_install_reply(raw: &str, approved_version: &str) -> Result<()> {
-    let reply: Value =
-        serde_json::from_str(raw).map_err(|e| anyhow!("Unexpected updater response: {e}"))?;
-    if reply["channel"].as_str() == Some("github")
-        && reply["available"].as_str() == Some(approved_version)
-    {
-        Ok(())
-    } else {
-        bail!("Unexpected updater response.");
-    }
-}
-
 pub(crate) fn handle(action: Action) -> Result<Value> {
     let exe = env::current_exe()?.canonicalize()?;
     let app = macos_app_bundle_from_exe(&exe)
@@ -112,25 +100,27 @@ pub(crate) fn handle(action: Action) -> Result<Value> {
             Ok(json!({"opened": true}))
         }
         Action::Install { version } => {
-            // The window spawned this worker. The updater waits for the window to quit.
-            // SAFETY: getppid has no arguments or preconditions.
-            let pid = unsafe { libc::getppid() };
+            // The helper waits for Gotham's own pid to exit, installs, and relaunches it, so it
+            // runs detached: this process quits as soon as the spawn succeeds.
+            // SAFETY: getpid has no arguments or preconditions.
+            let pid = unsafe { libc::getpid() };
             if pid <= 1 {
                 bail!("Gotham closed before the update could start.");
             }
             let pid_str = pid.to_string();
-            let raw = run_helper(
-                &helper,
-                [
+            Command::new(&helper)
+                .args([
                     OsStr::new(REPO),
                     OsStr::new(DMG_PATTERN),
                     flake.as_os_str(),
                     OsStr::new(&version),
                     OsStr::new(&pid_str),
-                ],
-            )
-            .map_err(|e| anyhow!("Could not install the update. {e}"))?;
-            verify_install_reply(&raw, &version)?;
+                ])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .map_err(|e| anyhow!("Could not start the update. {e}"))?;
             Ok(json!({"restart": true}))
         }
     }
@@ -158,13 +148,5 @@ mod tests {
         let json_err = br#"{"code":"managed","error":"Use Nix to update this app"}"#;
         assert_eq!(parse_helper_error(json_err), "Use Nix to update this app");
         assert_eq!(parse_helper_error(b"plain failure\n"), "plain failure");
-    }
-
-    #[test]
-    fn verifies_matching_install_reply() {
-        let ok = r#"{"channel":"github","current":"0.3.0","available":"0.4.0"}"#;
-        assert!(verify_install_reply(ok, "0.4.0").is_ok());
-        assert!(verify_install_reply(ok, "0.5.0").is_err());
-        assert!(verify_install_reply(r#"{"channel":"nix","managed":true}"#, "0.4.0").is_err());
     }
 }

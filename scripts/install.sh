@@ -2,12 +2,12 @@
 set -eu
 
 # Build the signed macOS bundle, install into ~/Applications/Gotham.app, and launch it.
-direnv exec . bun run macos:build
+direnv exec . bun run app:build
 
 BUNDLE="target/release/Gotham.app"
 DEST="$HOME/Applications/Gotham.app"
 
-pkill -x gotham-macos 2>/dev/null || true
+pkill -x gotham 2>/dev/null || true
 sleep 1
 
 rm -rf "$DEST"

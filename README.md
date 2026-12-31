@@ -1,27 +1,18 @@
 # Gotham
 
-[Native Blood app and build instructions](blood/README.md)
-
 Gotham helps me choose what deserves my attention and keep several projects moving in parallel. Its first screen answers “What’s the next decision to make or thing to do?”
 
-## Native macOS app (SwiftUI + Liquid Glass)
+## Native macOS app (Rust + Rune)
 
-Gotham's macOS desktop frontend in [macos/](macos/) is built natively with SwiftUI and Liquid Glass (macOS 26+) and bundles the Rust worker (`gotham desktop-stdio --services`). On Apple Silicon macOS in the Nix shell:
-
-- Run `bun run macos` to build and launch `target/release/Gotham.app`.
-- Run `bun run macos:build` to build and ad-hoc sign `target/release/Gotham.app` without launching it.
-- Run `bun run macos:test` to run the SwiftUI state/protocol unit tests.
-
-## Native macOS app (Blood)
-
-Gotham's macOS desktop app is built natively in Blood with Metal rendering and a bundled Rust worker (`gotham desktop-stdio`). See [blood/README.md](blood/README.md) for full build, test, Nix App Store, and release signing details.
+Gotham's macOS desktop app is one Rust binary: the [Rune](https://github.com/anomalyco/rune) frontend styled with the OpenCode design language, the worker, and the local desktop services in one process. The shared calendar and domain logic compiled for mobile and the Chrome extension lives in [blood/shared](blood/README.md).
 
 Install JS dependencies for the extension and landing page with `bun install --frozen-lockfile`. On Apple Silicon macOS in the Nix shell:
 
-- Run `bun run blood` to build and launch `target/release/Gotham.app`.
-- Run `bun run blood:build` to build the ad-hoc signed app bundle without launching it.
-- Run `bun run blood:test` and `cargo test --locked` to run Blood and Rust tests.
-- For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run blood`.
+- Run `bun run app` to build and launch `target/release/Gotham.app`.
+- Run `bun run app:build` to build and ad-hoc sign `target/release/Gotham.app` without launching it.
+- Run `bun run shared` to rebuild `blood/shared` into the WebAssembly runtime for mobile and the extension.
+- Run `cargo test --locked` to run the Rust tests, including headless UI tests.
+- For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run app`.
 
 For headless API/mobile/extension access without opening the macOS window, run `bun run serve` (`cargo run --locked -- serve`). Use `GOTHAM_PORT` to change the server port (default `4781`) or `GOTHAM_DATA` to choose another data directory in either mode.
 
@@ -37,7 +28,7 @@ The Rust server binds to IPv4 loopback only. Tasks, answers, project outcomes an
 
 Edit [the eye icon source](assets/icon-source.png) or [the menu bar SVG](assets/menu.svg) and run `sh scripts/icons.sh` to regenerate the app, menu bar, landing page, and browser extension icons. Rebuild the desktop and extension packages after regenerating them.
 
-Run `bun run check`, `bun run blood:test`, `cargo test --locked`, and `cargo clippy --locked --all-targets -- -D warnings`.
+Run `bun run check`, `bun run shared:test`, `cargo test --locked`, and `cargo clippy --locked --all-targets -- -D warnings`.
 
 ## Personal intelligence (Bucket, Ontology, MCP, Decisions)
 
@@ -99,7 +90,7 @@ Run `bun test extension` for extension tests.
 
 Open **Settings** in the Mac app (or click the menu bar icon) and choose **Start capture**. Closing the window leaves Gotham running in the menu bar. The menu bar shows capture status and offers **Open Gotham**, **Sync local**, **Pause capture** / **Start capture**, and **Quit Gotham**. Pause persists across launches. Quit stops the process but keeps the capture preference. Open at login uses `SMAppService` on macOS 13 or later; toggle it in **Settings** or in System Settings → General → Login Items.
 
-To start a fresh packaged instance quietly with capture enabled, run `open -g ~/Applications/Gotham\ Blood.app --args --background --capture` if installed there. Launch arguments only apply at process startup. One desktop process owns each workspace's recorder and extension bridge. To develop alongside the installed app, run `GOTHAM_DATA=$(mktemp -d) bun run blood`.
+To start a fresh packaged instance quietly with capture enabled, run `open -g ~/Applications/Gotham.app --args --background --capture` if installed there. Launch arguments only apply at process startup. One desktop process owns each workspace's recorder and extension bridge. To develop alongside the installed app, run `GOTHAM_DATA=$(mktemp -d) bun run app`.
 
 The recorder checks the foreground app every five seconds and on workspace changes. It stores app names and bundle identifiers, sleep and wake markers, locked or display-off intervals, and idle time after two minutes without input. Active time estimates foreground use. Reading without input can look idle. Gaps over 15 seconds split intervals. A day uses the Mac’s current local time zone. Multiple quick switches can be missed. Passwords, Keychain Access and selected third-party password managers are marked excluded. Those exclusions do not cover sensitive content in other apps.
 

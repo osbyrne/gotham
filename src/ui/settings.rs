@@ -432,6 +432,27 @@ fn updates(s: &App, k: &Kit) -> El {
                     .on_press(|s: &mut App| s.open_nix_updates())
                     .build(k)
                     .key("open-nix-store"),
+            )
+            .children(
+                (!s.updates
+                    .as_ref()
+                    .is_none_or(|u| field(u, "available").is_empty()))
+                .then(|| {
+                    Button::new("Install and restart")
+                        .variant(ButtonVariant::Submit)
+                        .control_size(ControlSize::Small)
+                        .disabled(s.busy())
+                        .on_press(|s: &mut App| {
+                            let version = s
+                                .updates
+                                .as_ref()
+                                .map(|u| field(u, "available"))
+                                .unwrap_or_default();
+                            s.install_update(&version);
+                        })
+                        .build(k)
+                        .key("install-update")
+                }),
             ),
     );
     Card::new()

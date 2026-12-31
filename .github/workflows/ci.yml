@@ -38,8 +38,5 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
 
-      - name: Run SwiftUI unit tests
-        run: ./scripts/macos.sh test
-
       - name: Build Gotham macOS app bundle
         run: ./scripts/macos.sh build
