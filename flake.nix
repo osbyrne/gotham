@@ -54,13 +54,9 @@
         );
     in
     {
-      packages.aarch64-darwin.default =
-        nixpkgs.legacyPackages.aarch64-darwin.callPackage ./blood/desktop
-          { inherit updater; };
-
-      packages.aarch64-darwin.default-bin =
-        nixpkgs.legacyPackages.aarch64-darwin.callPackage ./blood/desktop/prebuilt.nix
-          { };
+      packages.aarch64-darwin.default = nixpkgs.legacyPackages.aarch64-darwin.callPackage ./nix/app {
+        inherit updater;
+      };
 
       checks = forAllSystems (
         {
@@ -81,10 +77,7 @@
           };
         }
         // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
-          gotham-bin-updates = pkgs.callPackage ./blood/desktop/check-updates.nix {
-            app = self.packages.${system}.default-bin;
-          };
-          gotham-nix-updates = pkgs.callPackage ./blood/desktop/check-updates.nix {
+          gotham-nix-updates = pkgs.callPackage ./nix/check-updates.nix {
             app = self.packages.${system}.default;
           };
         }
