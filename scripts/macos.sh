@@ -31,8 +31,9 @@ cp macos/Info.plist "$app/Contents/Info.plist"
 cp assets/icon.icns assets/menu.png update-ed25519.pub "$app/Contents/Resources/"
 cp target/release/gotham "$bin/gotham"
 cp macos/.build/release/gotham-macos "$bin/gotham-macos"
+sh "$root/scripts/build-updater.sh" "$bin/app-updater"
 
-for exe in "$bin/gotham" "$bin/gotham-macos"; do
+for exe in "$bin/gotham" "$bin/gotham-macos" "$bin/app-updater"; do
   iconv=$(otool -L "$exe" | awk '/nix\/store.*libiconv\.2\.dylib/ {print $1}')
   if [ -n "$iconv" ]; then
     install_name_tool -change "$iconv" /usr/lib/libiconv.2.dylib "$exe"

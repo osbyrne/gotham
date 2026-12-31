@@ -8,6 +8,7 @@
   rcodesign,
   sqlite,
   runCommand,
+  updater,
 }:
 let
   version = (lib.importTOML ../../Cargo.toml).package.version;
@@ -26,7 +27,6 @@ let
     buildInputs = [ sqlite ];
     cargoLock = {
       lockFile = ../../Cargo.lock;
-      outputHashes."mac-app-updater-0.1.0" = "sha256-ADl84rcsivcTShzWkYlx2PFMvBtx94gOT4TbpGVzAoI=";
     };
     cargoBuildFlags = [
       "--bin"
@@ -89,6 +89,24 @@ let
       install -Dm755 gotham-blood "$out/bin/gotham-blood"
     '';
   };
+  updaterHelper = stdenv.mkDerivation {
+    pname = "app-updater";
+    version = "1.0.0";
+    src = updater;
+    nativeBuildInputs = [ darwin.sigtool ];
+    dontConfigure = true;
+    dontFixup = true;
+    buildPhase = ''
+      mkdir sdk
+      tar xzf ${compiler} -C sdk
+      export HOME="$TMPDIR" BLOOD_CC="$(command -v clang)" BLOOD_OFFLINE=1
+      sdk/blood build app_updater_macos.main --release --emit exe -o app-updater
+    '';
+    installPhase = ''
+      codesign --force --sign - app-updater
+      install -Dm755 app-updater "$out/bin/app-updater"
+    '';
+  };
 in
 runCommand "gotham-blood-${version}"
   {
@@ -106,8 +124,9 @@ runCommand "gotham-blood-${version}"
     cp ${../../update-ed25519.pub} "$app/Contents/Resources/update-ed25519.pub"
     cp ${../../assets/icon.icns} "$app/Contents/Resources/icon.icns"
     cp ${../../assets/menu.png} "$app/Contents/Resources/menu.png"
-    cp ${worker}/bin/gotham ${window}/bin/gotham-blood "$app/Contents/MacOS/"
+    cp ${worker}/bin/gotham ${window}/bin/gotham-blood ${updaterHelper}/bin/app-updater "$app/Contents/MacOS/"
     chmod -R u+w "$app"
+    ${rcodesign}/bin/rcodesign sign "$app/Contents/MacOS/app-updater"
     ${rcodesign}/bin/rcodesign sign "$app"
     ln -s "$app/Contents/MacOS/gotham-blood" "$out/bin/gotham-blood"
   ''

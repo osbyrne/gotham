@@ -54,7 +54,8 @@
       "inputs": {
         "git-hooks": "git-hooks",
         "nixpkgs": "nixpkgs",
-        "rust-overlay": "rust-overlay"
+        "rust-overlay": "rust-overlay",
+        "updater": "updater"
       }
     },
     "rust-overlay": {
@@ -74,6 +75,22 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "updater": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798637687,
+        "narHash": "sha256-Q0vHjQSmF0Y9C12f3vZOrThX8OgXWA9mD2n0TTFCT/c=",
+        "owner": "osbyrne",
+        "repo": "app-updater",
+        "rev": "c0c19e9453799e0201823977aef87b68996c76a0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "osbyrne",
+        "repo": "app-updater",
         "type": "github"
       }
     }

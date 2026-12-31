@@ -7,6 +7,10 @@
     rust-overlay.inputs.nixpkgs.follows = "nixpkgs";
     git-hooks.url = "github:cachix/git-hooks.nix";
     git-hooks.inputs.nixpkgs.follows = "nixpkgs";
+    updater = {
+      url = "github:osbyrne/app-updater";
+      flake = false;
+    };
   };
 
   outputs =
@@ -15,6 +19,7 @@
       nixpkgs,
       rust-overlay,
       git-hooks,
+      updater,
       ...
     }:
     let
@@ -51,7 +56,7 @@
     {
       packages.aarch64-darwin.default =
         nixpkgs.legacyPackages.aarch64-darwin.callPackage ./blood/desktop
-          { };
+          { inherit updater; };
 
       packages.aarch64-darwin.default-bin =
         nixpkgs.legacyPackages.aarch64-darwin.callPackage ./blood/desktop/prebuilt.nix

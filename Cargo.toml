@@ -20,7 +20,4 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["v4", "serde"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-mac-app-updater = { git = "https://github.com/osbyrne/mac-app-updater", rev = "82eda239751196b09e1117382311ead626fa555e" }
 libc = "0.2"

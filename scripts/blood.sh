@@ -46,7 +46,8 @@ cp blood/desktop/Info.plist "$app/Contents/"
 cp assets/icon.icns assets/menu.png update-ed25519.pub "$app/Contents/Resources/"
 cp target/release/gotham "$bin/gotham"
 (cd blood/desktop && blood build -o "$bin/gotham-blood")
-for exe in "$bin/gotham" "$bin/gotham-blood"; do
+sh "$root/scripts/build-updater.sh" "$bin/app-updater"
+for exe in "$bin/gotham" "$bin/gotham-blood" "$bin/app-updater"; do
   iconv=$(otool -L "$exe" | awk '/nix\/store.*libiconv\.2\.dylib/ {print $1}')
   if [ -n "$iconv" ]; then
     install_name_tool -change "$iconv" /usr/lib/libiconv.2.dylib "$exe"
