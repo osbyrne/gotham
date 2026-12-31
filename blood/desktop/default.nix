@@ -118,7 +118,7 @@ runCommand "gotham-blood-${version}"
     };
   }
   ''
-    app="$out/Applications/Gotham Blood.app"
+    app="$out/Applications/Gotham.app"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$out/bin"
     cp ${./Info.plist} "$app/Contents/Info.plist"
     cp ${../../update-ed25519.pub} "$app/Contents/Resources/update-ed25519.pub"

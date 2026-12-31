@@ -11,16 +11,16 @@ fn updates(mut v: ui.View<Msg>, p: Ink, s: State) {
     let available = field(s.data, "available")
     if field(s.data, "channel") == "nix" {
         if field(s.data, "managed") == "true" {
-            body(mut v, p, "managed", "Nix App Store manages Gotham Blood ${current}.")
+            body(mut v, p, "managed", "Nix App Store manages Gotham ${current}.")
             button(mut v, p, "Open Nix App Store updates", .Store)
         } else {
-            body(mut v, p, "external", "Update Gotham Blood ${current} through the Nix profile or flake that installed it.")
+            body(mut v, p, "external", "Update Gotham ${current} through the Nix profile or flake that installed it.")
         }
     } else if field(s.data, "channel") == "github" {
         if available.is_empty() {
-            body(mut v, p, "latest", "Gotham Blood ${current} is up to date.")
+            body(mut v, p, "latest", "Gotham ${current} is up to date.")
         } else {
-            body(mut v, p, "new", "Gotham Blood ${available} is available. You have ${current}.")
+            body(mut v, p, "new", "Gotham ${available} is available. You have ${current}.")
             button(mut v, p, "Install ${available} and restart", .Install)
         }
     }

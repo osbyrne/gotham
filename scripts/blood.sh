@@ -39,7 +39,7 @@ case "${1:-run}" in
   *) echo "Usage: scripts/blood.sh [build|run|test|shared]" >&2; exit 1 ;;
 esac
 cargo build --locked --release --bin gotham
-app="$root/target/release/Gotham Blood.app"
+app="$root/target/release/Gotham.app"
 bin="$app/Contents/MacOS"
 mkdir -p "$bin" "$app/Contents/Resources"
 cp blood/desktop/Info.plist "$app/Contents/"

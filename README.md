@@ -18,7 +18,7 @@ Gotham's macOS desktop app is built natively in Blood with Metal rendering and a
 
 Install JS dependencies for the extension and landing page with `bun install --frozen-lockfile`. On Apple Silicon macOS in the Nix shell:
 
-- Run `bun run blood` to build and launch `target/release/Gotham Blood.app`.
+- Run `bun run blood` to build and launch `target/release/Gotham.app`.
 - Run `bun run blood:build` to build the ad-hoc signed app bundle without launching it.
 - Run `bun run blood:test` and `cargo test --locked` to run Blood and Rust tests.
 - For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run blood`.

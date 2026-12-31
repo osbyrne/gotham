@@ -1,4 +1,4 @@
-"""Pin the published Apple Silicon Gotham Blood image after verifying its build checksum."""
+"""Pin the published Apple Silicon Gotham image after verifying its build checksum."""
 
 import hashlib
 import re

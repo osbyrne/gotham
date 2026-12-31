@@ -1,13 +1,13 @@
 #!/bin/sh
 set -eu
 
-# Build the signed macOS Blood bundle, install into ~/Applications/Gotham Blood.app, and launch it.
-direnv exec . bun run blood:build
+# Build the signed macOS bundle, install into ~/Applications/Gotham.app, and launch it.
+direnv exec . bun run macos:build
 
-BUNDLE="target/release/Gotham Blood.app"
-DEST="$HOME/Applications/Gotham Blood.app"
+BUNDLE="target/release/Gotham.app"
+DEST="$HOME/Applications/Gotham.app"
 
-pkill -x gotham-blood 2>/dev/null || true
+pkill -x gotham-macos 2>/dev/null || true
 sleep 1
 
 rm -rf "$DEST"
