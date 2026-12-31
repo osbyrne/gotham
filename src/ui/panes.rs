@@ -3,8 +3,14 @@
 use rune::{El, col, text};
 use rune_kit::Kit;
 
+use super::calendar;
+use super::dossier;
+use super::events;
+use super::health;
 use super::inbox;
+use super::ontology;
 use super::plan;
+use super::sql;
 use super::state::{App, Tab};
 
 fn hint(message: &str, k: &Kit) -> El {
@@ -30,9 +36,12 @@ pub fn body(s: &App, k: &Kit) -> El {
     pane.child(match s.tab {
         Tab::Inbox => inbox::body(s, k),
         Tab::Plan => plan::body(s, k),
-        _ => hint(
-            &format!("{} is moving to the Rust frontend.", s.tab.title()),
-            k,
-        ),
+        Tab::Events => events::body(s, k),
+        Tab::Sql => sql::body(s, k),
+        Tab::Ontology => ontology::body(s, k),
+        Tab::Dossier => dossier::body(s, k),
+        Tab::Calendar => calendar::body(s, k),
+        Tab::Health => health::body(s, k),
+        Tab::Settings => hint("Settings is moving to the Rust frontend.", k),
     })
 }

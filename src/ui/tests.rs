@@ -207,3 +207,152 @@ fn expanding_a_proposed_decision_shows_the_review_controls() {
         "approve stays available next to the events"
     );
 }
+
+#[test]
+fn the_events_tab_searches_and_renders_results() {
+    let mut rt = app();
+    rt.update(|s, _| s.tab = Tab::Events);
+    rt.frame(0.0);
+    assert!(
+        rt.find("run-search").is_some(),
+        "the filter bar is laid out"
+    );
+    rt.update(|s, _| {
+        s.events = Some(serde_json::json!({"events": [
+            {"id": 9, "source": "git", "kind": "commit", "occurred_at": 1_767_139_200,
+             "title": "Port the inbox", "body": "SwiftUI to Rune", "payload": {"sha": "abc"}}
+        ]}));
+    });
+    rt.frame(0.0);
+    assert!(rt.find("event9").is_some(), "the event card is laid out");
+    assert!(
+        rt.find("toggle-event9").is_some(),
+        "the details toggle is laid out"
+    );
+    let (x, y) = rt.find("toggle-event9").unwrap();
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(0.0);
+    let tree = rt.accessibility_tree();
+    let labels: Vec<String> = tree
+        .nodes
+        .iter()
+        .filter_map(|(_, n)| n.label().map(str::to_owned))
+        .collect();
+    assert!(
+        labels.iter().any(|l| l.contains("Port the inbox")),
+        "the title is rendered: {labels:?}"
+    );
+}
+
+#[test]
+fn the_sql_tab_renders_a_results_table() {
+    let mut rt = app();
+    rt.update(|s, _| {
+        s.tab = Tab::Sql;
+        s.sql_result = Some(serde_json::json!({
+            "columns": ["source", "events"],
+            "rows": [["git", 12], [null, 3]],
+            "truncated": true
+        }));
+    });
+    rt.frame(0.0);
+    assert!(rt.find("sql").is_some());
+    assert!(rt.find("run-sql").is_some() && rt.find("preset-0").is_some());
+    assert!(
+        rt.find("truncated-note").is_some(),
+        "the truncation note is laid out"
+    );
+}
+
+#[test]
+fn the_calendar_tab_renders_the_week() {
+    let mut rt = app();
+    rt.update(|s, _| {
+        s.tab = Tab::Calendar;
+        s.calendar = Some(serde_json::json!({
+            "start": 1_766_880_000,
+            "active_focus": {"title": "Ship the Rune frontend"},
+            "entries": [
+                {"id": 3, "start_ts": 1_766_966_400, "end_ts": 1_767_052_800,
+                 "category": "focus", "title": "Deep work", "notes": ""}
+            ],
+            "browser_samples": [{"host": "github.com"}, {"host": "github.com"}, {"host": "docs.rs"}]
+        }));
+    });
+    rt.frame(0.0);
+    for key in ["cal-prev", "cal-next", "focus-card", "entry3"] {
+        assert!(rt.find(key).is_some(), "{key} is laid out");
+    }
+    let tree = rt.accessibility_tree();
+    let labels: Vec<String> = tree
+        .nodes
+        .iter()
+        .filter_map(|(_, n)| n.label().map(str::to_owned))
+        .collect();
+    assert!(
+        labels.iter().any(|l| l.contains("Deep work")),
+        "the entry is rendered: {labels:?}"
+    );
+}
+
+#[test]
+fn the_health_tab_renders_sleep_and_meals() {
+    let mut rt = app();
+    rt.update(|s, _| {
+        s.tab = Tab::Health;
+        s.health = Some(serde_json::json!({
+            "sleep_schedule": {"sample_count": 5, "typical_bedtime": "23:30",
+                               "typical_wake_time": "07:10", "avg_duration_minutes": 460},
+            "sleep_sessions": [
+                {"id": 1, "duration_minutes": 450, "avg_breathing_bpm": "14.2",
+                 "started_at": "23:40", "ended_at": "07:10", "notes": ""}
+            ],
+            "today_nutrition": {"calories_kcal": 1850, "protein_g": "102", "carbs_g": "180", "fat_g": "62"},
+            "meals": [
+                {"id": 2, "eaten_at": "2026-12-30 13:00", "status": "logged", "calories_kcal": "620",
+                 "summary": "Chicken bowl", "note": "", "error": ""}
+            ]
+        }));
+    });
+    rt.frame(0.0);
+    for key in ["sleep-schedule", "sleep1", "nutrition-today", "meal2"] {
+        assert!(rt.find(key).is_some(), "{key} is laid out");
+    }
+}
+
+#[test]
+fn the_ontology_tab_lists_entities_and_opens_dossiers() {
+    let mut rt = app();
+    rt.update(|s, _| {
+        s.tab = Tab::Ontology;
+        s.ont_entities = Some(serde_json::json!({"entities": [
+            {"id": 4, "name": "Gotham", "kind": "project", "summary": "The workspace app."}
+        ]}));
+    });
+    rt.frame(0.0);
+    assert!(rt.find("entity4").is_some() && rt.find("open-4").is_some());
+    let tree = rt.accessibility_tree();
+    let labels: Vec<String> = tree
+        .nodes
+        .iter()
+        .filter_map(|(_, n)| n.label().map(str::to_owned))
+        .collect();
+    assert!(
+        labels.iter().any(|l| l.contains("Gotham")),
+        "the entity is rendered: {labels:?}"
+    );
+    rt.update(|s, _| {
+        s.tab = Tab::Dossier;
+        s.dossier = Some(serde_json::json!({
+            "id": 4, "name": "Gotham", "kind": "project", "summary": "The workspace app.",
+            "outgoing_edges": [{"id": 1, "relation": "built with", "to_name": "Rune"}],
+            "incoming_edges": [],
+            "commitments": [],
+            "recent_events": []
+        }));
+    });
+    rt.frame(0.0);
+    assert!(rt.find("dossier-header").is_some() && rt.find("link-form").is_some());
+    assert!(rt.find("edge1").is_some(), "the outgoing edge is laid out");
+}

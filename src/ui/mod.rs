@@ -1,10 +1,16 @@
 //! Native Rust desktop frontend: a single-binary Rune app styled with the OpenCode design
 //! language, calling the workspace backend directly in process (no stdio worker hop).
 
+mod calendar;
+mod dossier;
+mod events;
+mod health;
 mod inbox;
+mod ontology;
 mod panes;
 mod plan;
 mod shell;
+mod sql;
 pub mod state;
 mod widgets;
 

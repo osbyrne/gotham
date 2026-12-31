@@ -73,6 +73,28 @@ pub struct App {
     pub task_title: TextEdit,
     pub task_project: TextEdit,
     pub task_minutes: TextEdit,
+    pub ev_query: TextEdit,
+    pub ev_source: TextEdit,
+    pub ev_kind: TextEdit,
+    pub ev_days: TextEdit,
+    pub events: Option<serde_json::Value>,
+    pub sql: TextEdit,
+    pub sql_result: Option<serde_json::Value>,
+    pub calendar: Option<serde_json::Value>,
+    pub calendar_offset: i64,
+    pub health: Option<serde_json::Value>,
+    pub ont_query: TextEdit,
+    pub ont_kind: TextEdit,
+    pub ont_entities: Option<serde_json::Value>,
+    pub ont_adding: bool,
+    pub ent_kind: TextEdit,
+    pub ent_name: TextEdit,
+    pub ent_summary: TextEdit,
+    pub selected_entity: String,
+    pub dossier: Option<serde_json::Value>,
+    pub link_to: TextEdit,
+    pub link_relation: TextEdit,
+    pub link_notes: TextEdit,
     latest: Latest<(&'static str, Result<serde_json::Value, String>)>,
 }
 
@@ -97,6 +119,28 @@ impl App {
             task_title: TextEdit::new(""),
             task_project: TextEdit::new(""),
             task_minutes: TextEdit::new(""),
+            ev_query: TextEdit::new(""),
+            ev_source: TextEdit::new(""),
+            ev_kind: TextEdit::new(""),
+            ev_days: TextEdit::new(""),
+            events: None,
+            sql: TextEdit::new(""),
+            sql_result: None,
+            calendar: None,
+            calendar_offset: 0,
+            health: None,
+            ont_query: TextEdit::new(""),
+            ont_kind: TextEdit::new(""),
+            ont_entities: None,
+            ont_adding: false,
+            ent_kind: TextEdit::new(""),
+            ent_name: TextEdit::new(""),
+            ent_summary: TextEdit::new(""),
+            selected_entity: String::new(),
+            dossier: None,
+            link_to: TextEdit::new(""),
+            link_relation: TextEdit::new(""),
+            link_notes: TextEdit::new(""),
             latest: Latest::default(),
         }
     }
@@ -147,8 +191,169 @@ impl App {
         match self.tab {
             Tab::Inbox => self.refresh_overview(),
             Tab::Plan => self.refresh_plan(),
-            _ => {}
+            Tab::Events => self.search_events(),
+            Tab::Calendar => self.load_calendar(),
+            Tab::Health => self.load_health(),
+            Tab::Ontology => self.search_entities(),
+            Tab::Dossier => self.open_entity(&self.selected_entity.clone()),
+            Tab::Sql | Tab::Settings => {}
         }
+    }
+
+    /// Runs the events search from the Events filters.
+    pub fn search_events(&mut self) {
+        let query = self.ev_query.text.trim().to_owned();
+        let source = self.ev_source.text.trim().to_owned();
+        let kind = self.ev_kind.text.trim().to_owned();
+        let days = self.ev_days.text.trim().parse::<i64>().ok();
+        let start_ts = match days {
+            None => None,
+            Some(d) if (1..=36_500).contains(&d) => Some(now_unix() - d * 86_400),
+            Some(_) => {
+                self.error = Some("Use a whole number of days from 1 to 36500.".to_owned());
+                return;
+            }
+        };
+        self.intel(
+            "search",
+            intel::IntelCommand::Search {
+                query: (!query.is_empty()).then_some(query),
+                source: (!source.is_empty()).then_some(source),
+                kind: (!kind.is_empty()).then_some(kind),
+                start_ts,
+                end_ts: None,
+                limit: Some(100),
+            },
+        );
+    }
+
+    /// Runs the read-only SQL query from the SQL editor.
+    pub fn run_sql(&mut self) {
+        let sql = self.sql.text.trim().to_owned();
+        if sql.is_empty() {
+            return;
+        }
+        self.intel(
+            "sql",
+            intel::IntelCommand::QuerySql {
+                sql,
+                limit: Some(100),
+            },
+        );
+    }
+
+    /// Loads one week of calendar entries around the week offset.
+    pub fn load_calendar(&mut self) {
+        let Some(ws) = self.ws.clone() else { return };
+        let start = week_start(self.calendar_offset);
+        self.pending += 1;
+        self.latest.request("calendar", move |_| {
+            let request = serde_json::from_value::<gotham::calendar::Request>(serde_json::json!({
+                "op": "read", "start": start, "end": start + 604_800,
+            }))
+            .map_err(|e| e.to_string())
+            .and_then(|request| ws.calendar(request).map_err(|e| e.message().to_owned()));
+            ("calendar", request)
+        });
+    }
+
+    pub fn shift_calendar(&mut self, days: i64) {
+        self.calendar_offset += days;
+        self.load_calendar();
+    }
+
+    /// Loads the sleep, meals, and activity health record.
+    pub fn load_health(&mut self) {
+        let Some(ws) = self.ws.clone() else { return };
+        self.pending += 1;
+        self.latest.request("health", move |_| {
+            ("health", ws.health_records().map_err(|e| e.to_string()))
+        });
+    }
+
+    /// Searches entities for the Ontology tab.
+    pub fn search_entities(&mut self) {
+        let query = self.ont_query.text.trim().to_owned();
+        let kind = self.ont_kind.text.trim().to_owned();
+        self.intel(
+            "entities",
+            intel::IntelCommand::ListEntities {
+                kind: (!kind.is_empty()).then_some(kind),
+                query: (!query.is_empty()).then_some(query),
+                limit: Some(100),
+            },
+        );
+    }
+
+    /// Saves the entity from the add-or-update form, then reloads the list.
+    pub fn save_entity(&mut self) {
+        let name = self.ent_name.text.trim().to_owned();
+        let kind = self.ent_kind.text.trim().to_owned();
+        if name.is_empty() || kind.is_empty() {
+            self.error = Some("Enter a kind and a name.".to_owned());
+            return;
+        }
+        let summary = self.ent_summary.text.trim().to_owned();
+        self.ent_name = TextEdit::new("");
+        self.ent_summary = TextEdit::new("");
+        self.ont_adding = false;
+        self.intel(
+            "mutate",
+            intel::IntelCommand::UpsertEntity {
+                kind,
+                name,
+                aliases: vec![],
+                summary: (!summary.is_empty()).then_some(summary),
+                metadata: None,
+            },
+        );
+    }
+
+    /// Opens one entity's dossier by id or name.
+    pub fn open_entity(&mut self, id_or_name: &str) {
+        if id_or_name.is_empty() {
+            return;
+        }
+        self.selected_entity = id_or_name.to_owned();
+        self.dossier = None;
+        self.intel(
+            "entity",
+            intel::IntelCommand::GetEntity {
+                id_or_name: id_or_name.to_owned(),
+            },
+        );
+    }
+
+    /// Links the open entity to another by number.
+    pub fn link_entity(&mut self) {
+        let Ok(other) = self.link_to.text.trim().parse::<i64>() else {
+            self.error = Some("Enter a different entity number.".to_owned());
+            return;
+        };
+        let relation = self.link_relation.text.trim().to_owned();
+        if other == 0 || other.to_string() == self.selected_entity {
+            self.error = Some("Enter a different entity number.".to_owned());
+            return;
+        }
+        if relation.is_empty() {
+            self.error = Some("Enter a relationship.".to_owned());
+            return;
+        }
+        let notes = self.link_notes.text.trim().to_owned();
+        self.link_to = TextEdit::new("");
+        self.link_relation = TextEdit::new("");
+        self.link_notes = TextEdit::new("");
+        self.intel(
+            "mutate",
+            intel::IntelCommand::LinkEntities {
+                from_entity_id: self.selected_entity.parse().unwrap_or(0),
+                to_entity_id: other,
+                relation,
+                confidence: None,
+                evidence_event_id: None,
+                notes: (!notes.is_empty()).then_some(notes),
+            },
+        );
     }
 
     pub fn refresh_overview(&mut self) {
@@ -314,6 +519,12 @@ impl App {
         match (tag, reply) {
             ("overview", Ok(value)) => self.overview = Some(value),
             ("plan", Ok(value)) | ("plan-write", Ok(value)) => self.plan = Some(value),
+            ("search", Ok(value)) => self.events = Some(value),
+            ("sql", Ok(value)) => self.sql_result = Some(value),
+            ("calendar", Ok(value)) => self.calendar = Some(value),
+            ("health", Ok(value)) => self.health = Some(value),
+            ("entity", Ok(value)) => self.dossier = Some(value),
+            ("entities", Ok(value)) => self.ont_entities = Some(value),
             ("evidence", Ok(value)) => self.evidence = Some(value),
             ("brief", Ok(_)) | ("mutate", Ok(_)) => {
                 // A mutation or generated brief: reload what the active tab shows.
@@ -325,4 +536,17 @@ impl App {
         tx.instant();
         changed
     }
+}
+
+/// Unix seconds for the start of the week window `offset` weeks from the current one,
+/// three days back from midnight so the window spans the working week.
+fn week_start(offset: i64) -> i64 {
+    (now_unix() / 86_400 + offset - 3) * 86_400
+}
+
+fn now_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
 }
