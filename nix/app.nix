@@ -66,9 +66,10 @@ let
 in
 runCommand "gotham-${version}"
   {
+    inherit version;
     nativeBuildInputs = [ rcodesign ];
     passthru = {
-      inherit app;
+      inherit app version;
       exe = "${app}/bin/gotham";
     };
   }
