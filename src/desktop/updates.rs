@@ -100,6 +100,10 @@ pub(crate) fn handle(action: Action) -> Result<Value> {
             Ok(json!({"opened": true}))
         }
         Action::Install { version } => {
+            // A Nix-managed installation must be updated through Nix, not the DMG helper.
+            if app.starts_with("/nix/store") && check_status(&helper, &flake)?["managed"] == true {
+                bail!("Use Nix to update this app");
+            }
             // The helper waits for Gotham's own pid to exit, installs, and relaunches it, so it
             // runs detached: this process quits as soon as the spawn succeeds.
             // SAFETY: getpid has no arguments or preconditions.
