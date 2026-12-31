@@ -3,6 +3,7 @@ name = "gotham"
 version = "0.3.0"
 edition = "2024"
 publish = false
+build = "build.rs"
 
 [[bin]]
 name = "gotham"
@@ -21,3 +22,9 @@ serde_json = "1"
 uuid = { version = "1", features = ["v4", "serde"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
 libc = "0.2"
+rune = { git = "https://github.com/anomalyco/rune", rev = "50397561b81814cb5c0f77a479fafaa18e139f34" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "50397561b81814cb5c0f77a479fafaa18e139f34", default-features = false, features = ["markdown", "shell-layout", "syntax"] }
+rune-theme-opencode = { git = "https://github.com/anomalyco/rune", rev = "50397561b81814cb5c0f77a479fafaa18e139f34" }
+
+[build-dependencies]
+cc = "1"
