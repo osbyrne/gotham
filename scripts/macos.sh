@@ -20,7 +20,17 @@ case "${1:-run}" in
     ;;
 esac
 
-cargo build --locked --release --bin gotham
+if [ -z "${CARGO_BIN:-}" ]; then
+  if command -v forge >/dev/null 2>&1; then
+    CARGO_BIN=forge
+  elif [ -x "$HOME/.forge/bin/forge" ]; then
+    CARGO_BIN="$HOME/.forge/bin/forge"
+  else
+    CARGO_BIN=cargo
+  fi
+fi
+
+"$CARGO_BIN" build --locked --release --bin gotham
 (cd macos && swift build -c release)
 
 app="$root/target/release/Gotham.app"
