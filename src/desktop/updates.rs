@@ -11,7 +11,7 @@ const DMG_PATTERN: &str = "Gotham-{version}-macos-arm64.dmg";
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
-pub(super) enum Action {
+pub(crate) enum Action {
     Check,
     Store,
     Install { version: String },
@@ -82,7 +82,7 @@ fn verify_install_reply(raw: &str, approved_version: &str) -> Result<()> {
     }
 }
 
-pub(super) fn handle(action: Action) -> Result<Value> {
+pub(crate) fn handle(action: Action) -> Result<Value> {
     let exe = env::current_exe()?.canonicalize()?;
     let app = macos_app_bundle_from_exe(&exe)
         .ok_or_else(|| anyhow!("Open Gotham.app to check for updates."))?;

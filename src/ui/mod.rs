@@ -9,6 +9,7 @@ mod inbox;
 mod ontology;
 mod panes;
 mod plan;
+mod settings;
 mod shell;
 mod sql;
 pub mod state;

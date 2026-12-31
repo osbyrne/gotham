@@ -356,3 +356,77 @@ fn the_ontology_tab_lists_entities_and_opens_dossiers() {
     assert!(rt.find("dossier-header").is_some() && rt.find("link-form").is_some());
     assert!(rt.find("edge1").is_some(), "the outgoing edge is laid out");
 }
+
+#[test]
+fn settings_show_appearance_connectors_and_updates() {
+    let mut rt = Runtime::new(App::headless(), view, (1120.0, 2600.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    rt.update(|s, _| {
+        s.tab = Tab::Settings;
+        s.connectors = Some(serde_json::json!({
+            "providers": [
+                {"provider": "github", "name": "GitHub", "status": "connected", "connected": true,
+                 "configured": true, "supports_manual_token": true, "requires_client_secret": false,
+                 "event_count": 4, "account_label": "osbyrne", "subtitle": "", "last_error": ""},
+                {"provider": "linear", "name": "Linear", "status": "not connected", "connected": false,
+                 "configured": false, "supports_manual_token": true, "requires_client_secret": false,
+                 "event_count": 0, "account_label": "", "subtitle": "Issues and projects", "last_error": ""}
+            ],
+            "local_sync_state": [{"source": "meals", "last_synced_at": 1_767_139_200}]
+        }));
+    });
+    rt.frame(0.0);
+    for key in [
+        "theme-picker",
+        "provider-github",
+        "provider-linear",
+        "sync-github",
+        "disconnect-github",
+        "updates-card",
+    ] {
+        assert!(rt.find(key).is_some(), "{key} is laid out");
+    }
+    assert!(
+        rt.find("setup-linear").is_some(),
+        "unconfigured providers offer setup"
+    );
+    let (x, y) = rt.find("setup-linear").unwrap();
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(0.0);
+    for key in ["auth-mode", "connect-token-linear"] {
+        assert!(rt.find(key).is_some(), "{key} appears in the setup drawer");
+    }
+    let (x, y) = rt.find("connect-token-linear").unwrap();
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(0.0);
+    assert!(rt.state.error.is_some(), "an empty token is rejected");
+}
+
+#[test]
+fn checking_updates_reports_the_status() {
+    let mut rt = app();
+    rt.update(|s, _| {
+        s.tab = Tab::Settings;
+        s.updates = Some(
+            serde_json::json!({"channel": "github", "current": "0.3.0", "available": "0.4.0"}),
+        );
+    });
+    rt.frame(0.0);
+    let tree = rt.accessibility_tree();
+    let labels: Vec<String> = tree
+        .nodes
+        .iter()
+        .filter_map(|(_, n)| n.label().map(str::to_owned))
+        .collect();
+    assert!(
+        labels.iter().any(|l| l.contains("0.4.0")),
+        "the newer version is rendered: {labels:?}"
+    );
+    assert!(rt.find("check-updates").is_some() && rt.find("open-nix-store").is_some());
+    assert!(
+        rt.find("theme-picker").is_some(),
+        "the theme picker is laid out"
+    );
+}

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
 
 mod activity;
-mod updates;
+pub(crate) mod updates;
 
 #[derive(Deserialize)]
 #[serde(tag = "api", content = "input", rename_all = "snake_case")]

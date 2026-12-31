@@ -10,20 +10,13 @@ use super::health;
 use super::inbox;
 use super::ontology;
 use super::plan;
+use super::settings;
 use super::sql;
 use super::state::{App, Tab};
 
-fn hint(message: &str, k: &Kit) -> El {
-    col().w_full().h_full().center().child(
-        text(message.to_owned())
-            .font(k.ty.ui)
-            .color(k.c.text_muted)
-            .wrap(),
-    )
-}
-
 pub fn body(s: &App, k: &Kit) -> El {
-    let mut pane = col().key("pane").w_full().h_full().gap(12.0);
+    let gap = if s.compact { 10.0 } else { 16.0 };
+    let mut pane = col().key("pane").w_full().h_full().gap(gap);
     if let Some(error) = &s.error {
         pane = pane.child(
             text(error.clone())
@@ -42,6 +35,6 @@ pub fn body(s: &App, k: &Kit) -> El {
         Tab::Dossier => dossier::body(s, k),
         Tab::Calendar => calendar::body(s, k),
         Tab::Health => health::body(s, k),
-        Tab::Settings => hint("Settings is moving to the Rust frontend.", k),
+        Tab::Settings => settings::body(s, k),
     })
 }

@@ -95,6 +95,16 @@ pub struct App {
     pub link_to: TextEdit,
     pub link_relation: TextEdit,
     pub link_notes: TextEdit,
+    pub appearance: usize,
+    pub compact: bool,
+    pub connectors: Option<serde_json::Value>,
+    pub expanded_provider: Option<String>,
+    pub auth_token: bool,
+    pub client_id: TextEdit,
+    pub client_secret: TextEdit,
+    pub access_token: TextEdit,
+    pub account_label: TextEdit,
+    pub updates: Option<serde_json::Value>,
     latest: Latest<(&'static str, Result<serde_json::Value, String>)>,
 }
 
@@ -141,6 +151,16 @@ impl App {
             link_to: TextEdit::new(""),
             link_relation: TextEdit::new(""),
             link_notes: TextEdit::new(""),
+            appearance: 0,
+            compact: false,
+            connectors: None,
+            expanded_provider: None,
+            auth_token: true,
+            client_id: TextEdit::new(""),
+            client_secret: TextEdit::new(""),
+            access_token: TextEdit::new(""),
+            account_label: TextEdit::new(""),
+            updates: None,
             latest: Latest::default(),
         }
     }
@@ -196,7 +216,8 @@ impl App {
             Tab::Health => self.load_health(),
             Tab::Ontology => self.search_entities(),
             Tab::Dossier => self.open_entity(&self.selected_entity.clone()),
-            Tab::Sql | Tab::Settings => {}
+            Tab::Settings => self.load_connectors(),
+            Tab::Sql => {}
         }
     }
 
@@ -269,6 +290,140 @@ impl App {
         self.latest.request("health", move |_| {
             ("health", ws.health_records().map_err(|e| e.to_string()))
         });
+    }
+
+    /// Loads the connector list and their local sync state.
+    pub fn load_connectors(&mut self) {
+        let Some(ws) = self.ws.clone() else { return };
+        self.pending += 1;
+        self.latest.request("connectors", move |_| {
+            let reply = rune::task::block_on(gotham::connectors::handle(
+                &ws,
+                gotham::connectors::ConnectorCommand::List,
+            ))
+            .map_err(|e| e.to_string());
+            ("connectors", reply)
+        });
+    }
+
+    fn connector_cmd(&mut self, cmd: gotham::connectors::ConnectorCommand) {
+        let Some(ws) = self.ws.clone() else { return };
+        self.pending += 1;
+        self.latest.request("connector-cmd", move |_| {
+            let reply = rune::task::block_on(gotham::connectors::handle(&ws, cmd))
+                .map_err(|e| e.to_string());
+            ("connector-cmd", reply)
+        });
+    }
+
+    /// Configures a provider's OAuth app credentials and opens the browser.
+    pub fn configure_connector(&mut self, provider: &str) {
+        let client_id = self.client_id.text.trim().to_owned();
+        if client_id.is_empty() {
+            self.error = Some("Enter the OAuth client ID.".to_owned());
+            return;
+        }
+        let client_secret = self.client_secret.text.trim().to_owned();
+        self.client_secret = TextEdit::new("");
+        self.expanded_provider = None;
+        self.connector_cmd(gotham::connectors::ConnectorCommand::Configure {
+            provider: provider.to_owned(),
+            client_id,
+            client_secret: (!client_secret.is_empty()).then_some(client_secret),
+        });
+        self.connector_cmd(gotham::connectors::ConnectorCommand::StartAuth {
+            provider: provider.to_owned(),
+        });
+        self.load_connectors();
+    }
+
+    /// Connects a provider with a personal access token.
+    pub fn connect_with_token(&mut self, provider: &str) {
+        let access_token = self.access_token.text.trim().to_owned();
+        if access_token.is_empty() {
+            self.error = Some("Enter a personal access token.".to_owned());
+            return;
+        }
+        let account_label = self.account_label.text.trim().to_owned();
+        self.access_token = TextEdit::new("");
+        self.expanded_provider = None;
+        self.connector_cmd(gotham::connectors::ConnectorCommand::SetToken {
+            provider: provider.to_owned(),
+            access_token,
+            account_label: (!account_label.is_empty()).then_some(account_label),
+        });
+        self.load_connectors();
+    }
+
+    pub fn connector_action(&mut self, provider: &str, op: &str) {
+        let cmd = match op {
+            "sync" => gotham::connectors::ConnectorCommand::Sync {
+                provider: provider.to_owned(),
+            },
+            "disconnect" => gotham::connectors::ConnectorCommand::Disconnect {
+                provider: provider.to_owned(),
+            },
+            _ => gotham::connectors::ConnectorCommand::StartAuth {
+                provider: provider.to_owned(),
+            },
+        };
+        self.connector_cmd(cmd);
+        self.load_connectors();
+    }
+
+    /// Expands one provider's setup drawer, prefilled from its current configuration.
+    pub fn toggle_provider_setup(&mut self, provider: &str) {
+        if self.expanded_provider.as_deref() == Some(provider) {
+            self.expanded_provider = None;
+            return;
+        }
+        self.expanded_provider = Some(provider.to_owned());
+        let item = self
+            .connectors
+            .as_ref()
+            .and_then(|c| c["providers"].as_array())
+            .and_then(|list| {
+                list.iter()
+                    .find(|p| p["provider"].as_str() == Some(provider))
+            })
+            .cloned()
+            .unwrap_or_default();
+        self.auth_token = item["supports_manual_token"].as_bool().unwrap_or(false);
+        self.client_id = TextEdit::new(field_of(&item, "client_id"));
+        self.account_label = TextEdit::new(field_of(&item, "account_label"));
+        self.access_token = TextEdit::new("");
+        self.client_secret = TextEdit::new("");
+    }
+
+    /// Checks GitHub for a newer release.
+    pub fn check_updates(&mut self) {
+        self.pending += 1;
+        self.latest.request("updates", move |_| {
+            (
+                "updates",
+                crate::desktop::updates::handle(crate::desktop::updates::Action::Check)
+                    .map_err(|e| e.to_string()),
+            )
+        });
+    }
+
+    /// Opens the Nix App Store updates view.
+    pub fn open_nix_updates(&mut self) {
+        self.pending += 1;
+        self.latest.request("updates", move |_| {
+            (
+                "updates",
+                crate::desktop::updates::handle(crate::desktop::updates::Action::Store)
+                    .map_err(|e| e.to_string()),
+            )
+        });
+    }
+
+    /// Opens a URL in the default browser, for developer settings and docs.
+    pub fn open_url(&mut self, url: &str) {
+        let _ = std::process::Command::new("/usr/bin/open")
+            .arg(url)
+            .status();
     }
 
     /// Searches entities for the Ontology tab.
@@ -525,6 +680,10 @@ impl App {
             ("health", Ok(value)) => self.health = Some(value),
             ("entity", Ok(value)) => self.dossier = Some(value),
             ("entities", Ok(value)) => self.ont_entities = Some(value),
+            ("connectors", Ok(value)) | ("connector-cmd", Ok(value)) => {
+                self.connectors = Some(value)
+            }
+            ("updates", Ok(value)) => self.updates = Some(value),
             ("evidence", Ok(value)) => self.evidence = Some(value),
             ("brief", Ok(_)) | ("mutate", Ok(_)) => {
                 // A mutation or generated brief: reload what the active tab shows.
@@ -542,6 +701,10 @@ impl App {
 /// three days back from midnight so the window spans the working week.
 fn week_start(offset: i64) -> i64 {
     (now_unix() / 86_400 + offset - 3) * 86_400
+}
+
+fn field_of(item: &serde_json::Value, key: &str) -> String {
+    item[key].as_str().unwrap_or_default().to_owned()
 }
 
 fn now_unix() -> i64 {

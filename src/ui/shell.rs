@@ -48,7 +48,12 @@ fn sidebar(s: &App, k: &Kit) -> El {
 
 /// The whole window: sidebar + detail pane + toolbar.
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
-    let k = rune_theme_opencode::kit(cx.system_dark());
+    let dark = match s.appearance {
+        1 => false,
+        2 => true,
+        _ => cx.system_dark(),
+    };
+    let k = rune_theme_opencode::kit(dark);
     let toolbar = Toolbar::new().title(s.tab.title()).trailing(
         IconButton::new(&icons::REFRESH)
             .variant(IconButtonVariant::GhostMuted)
