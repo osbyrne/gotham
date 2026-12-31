@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
 
-mod activity;
+pub(crate) mod activity;
 pub(crate) mod updates;
 
 #[derive(Deserialize)]

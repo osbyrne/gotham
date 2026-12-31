@@ -105,6 +105,20 @@ pub struct App {
     pub access_token: TextEdit,
     pub account_label: TextEdit,
     pub updates: Option<serde_json::Value>,
+    /// The activity recorder thread, when capture or desktop services are enabled.
+    pub activity: Option<crate::ui::services::ActivityWorker>,
+    pub capture_on: bool,
+    pub titles_on: bool,
+    pub titles_trusted: bool,
+    pub capture_failed: bool,
+    pub pending_clear: bool,
+    pub login_enabled: Option<bool>,
+    pub syncing: bool,
+    activity_replies: Option<std::sync::mpsc::Receiver<serde_json::Value>>,
+    pending_login: Option<i64>,
+    tray_ready: bool,
+    last_sample: Option<std::time::Instant>,
+    tray_state: (bool, bool),
     latest: Latest<(&'static str, Result<serde_json::Value, String>)>,
 }
 
@@ -161,17 +175,83 @@ impl App {
             access_token: TextEdit::new(""),
             account_label: TextEdit::new(""),
             updates: None,
+            activity: None,
+            capture_on: false,
+            titles_on: false,
+            titles_trusted: false,
+            capture_failed: false,
+            pending_clear: false,
+            login_enabled: None,
+            syncing: false,
+            activity_replies: None,
+            pending_login: None,
+            tray_ready: false,
+            last_sample: None,
+            tray_state: (false, false),
             latest: Latest::default(),
         }
     }
 
-    pub fn with_workspace(ws: Workspace, _services: bool, _capture: bool) -> Self {
+    pub fn with_workspace(ws: Workspace, services: bool, capture: bool) -> Self {
         let mut app = Self {
             ws: Some(ws),
             ..Self::headless()
         };
+        if (services || capture)
+            && let Some(ws) = app.ws.clone()
+            && let Ok((worker, replies)) = crate::ui::services::ActivityWorker::start(ws, capture)
+        {
+            app.activity = Some(worker);
+            app.activity_replies = Some(replies);
+            crate::ui::macos::observe_activity();
+            app.titles_trusted = crate::ui::macos::titles_available();
+        }
         app.refresh_tab();
         app
+    }
+
+    /// Toggles open-at-login through the host shim.
+    pub fn toggle_login_item(&mut self) {
+        self.pending_login = Some(if self.login_enabled.unwrap_or(false) {
+            0
+        } else {
+            1
+        });
+    }
+
+    /// Starts or pauses foreground activity capture.
+    pub fn toggle_capture(&mut self) {
+        if let Some(worker) = &self.activity {
+            worker.change(if self.capture_on { "pause" } else { "start" });
+        }
+    }
+
+    /// Toggles reading window titles for captured events.
+    pub fn toggle_titles(&mut self) {
+        if let Some(worker) = &self.activity {
+            worker.change(if self.titles_on {
+                "titles-off"
+            } else {
+                "titles-on"
+            });
+        }
+    }
+
+    /// Clears all recorded activity history after the two-step confirmation.
+    pub fn clear_activity(&mut self) {
+        if !self.pending_clear {
+            self.pending_clear = true;
+            return;
+        }
+        self.pending_clear = false;
+        if let Some(worker) = &self.activity {
+            worker.change("clear");
+        }
+    }
+
+    /// Opens the Accessibility pane of System Settings.
+    pub fn open_accessibility_settings(&mut self) {
+        crate::ui::macos::open_accessibility();
     }
 
     pub fn attach_waker(&self, waker: Waker) {
@@ -701,6 +781,94 @@ impl App {
 /// three days back from midnight so the window spans the working week.
 fn week_start(offset: i64) -> i64 {
     (now_unix() / 86_400 + offset - 3) * 86_400
+}
+
+/// How often the frontmost application is sampled while capture runs.
+const SAMPLE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Main-thread desktop services, run once per frame from the poll hook: tray menu actions,
+/// workspace events, periodic sampling, login-item requests, and recorder replies.
+pub fn poll_services(s: &mut App, tx: &mut rune::Tx) -> bool {
+    let mut changed = false;
+    if !s.tray_ready {
+        s.tray_ready = crate::ui::macos::tray_init(&tray_icon_path());
+    }
+    loop {
+        match crate::ui::macos::tray_poll() {
+            crate::ui::macos::TRAY_NONE => break,
+            crate::ui::macos::TRAY_OPEN => tx.unhide_app(),
+            crate::ui::macos::TRAY_SYNC => {
+                s.syncing = true;
+                s.sync_local();
+                changed = true;
+            }
+            crate::ui::macos::TRAY_TOGGLE_CAPTURE => s.toggle_capture(),
+            crate::ui::macos::TRAY_QUIT => {
+                crate::ui::macos::tray_shutdown();
+                tx.quit();
+                break;
+            }
+            _ => {}
+        }
+    }
+    loop {
+        let event = crate::ui::macos::poll_activity_event();
+        if event < 0 {
+            break;
+        }
+        if let Some(worker) = &s.activity {
+            worker.tick(event as i32, None);
+        }
+    }
+    if let Some(worker) = &s.activity {
+        let due = s.last_sample.is_none_or(|t| t.elapsed() >= SAMPLE_INTERVAL);
+        if due && s.capture_on {
+            s.last_sample = Some(std::time::Instant::now());
+            let mut buf = [0u8; 2048];
+            if let Some(raw) = crate::ui::macos::sample_activity(s.titles_on, &mut buf)
+                && let Ok(sample) = serde_json::from_str(&raw)
+            {
+                worker.tick(0, Some(sample));
+            }
+        }
+    }
+    if let Some(replies) = &s.activity_replies {
+        while let Ok(status) = replies.try_recv() {
+            s.capture_on = status["enabled"].as_bool().unwrap_or(false);
+            s.titles_on = status["titles"].as_bool().unwrap_or(false);
+            s.capture_failed = status["failed"].as_bool().unwrap_or(false);
+            changed = true;
+        }
+    }
+    if let Some(change) = s.pending_login.take() {
+        s.login_enabled = Some(crate::ui::macos::login_item(change) == 1);
+        changed = true;
+    }
+    let tray_state = (s.capture_on, s.syncing);
+    if s.tray_ready && s.tray_state != tray_state {
+        s.tray_state = tray_state;
+        crate::ui::macos::tray_update(
+            if s.capture_on {
+                "Foreground capture on"
+            } else {
+                "Foreground capture off"
+            },
+            s.capture_on,
+            s.syncing,
+        );
+    }
+    changed
+}
+
+/// The tray icon: the bundle's Resources/menu.png, or the repo asset while running unbundled.
+fn tray_icon_path() -> std::path::PathBuf {
+    if let Ok(exe) = std::env::current_exe() {
+        let bundle = exe.parent().map(|d| d.join("../Resources/menu.png"));
+        if let Some(path) = bundle.filter(|p| p.is_file()) {
+            return path;
+        }
+    }
+    std::path::PathBuf::from("assets/menu.png")
 }
 
 fn field_of(item: &serde_json::Value, key: &str) -> String {

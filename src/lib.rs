@@ -13,7 +13,7 @@ pub mod library;
 pub mod mcp;
 pub mod ontology;
 pub mod store;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone)]
 pub struct Workspace {
@@ -238,14 +238,22 @@ impl Workspace {
         let data = std::env::var_os("GOTHAM_DATA")
             .map(PathBuf::from)
             .unwrap_or_else(|| home.join(".gotham"));
+        Self::open_at(&data)
+    }
+
+    /// Opens (creating if needed) this workspace's database inside `dir`.
+    pub fn open_at(dir: &Path) -> anyhow::Result<Self> {
         use std::os::unix::fs::DirBuilderExt;
         std::fs::DirBuilder::new()
             .recursive(true)
             .mode(0o700)
-            .create(&data)?;
-        let db = data.join("gotham.sqlite");
+            .create(dir)?;
+        let db = dir.join("gotham.sqlite");
         store::open(&db)?;
-        Ok(Self { home, db })
+        Ok(Self {
+            home: dir.to_path_buf(),
+            db,
+        })
     }
 }
 

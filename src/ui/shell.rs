@@ -86,7 +86,9 @@ fn setup(s: &mut App, waker: rune::Waker) {
 }
 
 fn poll(s: &mut App, _now: f64, tx: &mut Tx) -> bool {
-    s.poll(tx)
+    let mut changed = s.poll(tx);
+    changed |= super::state::poll_services(s, tx);
+    changed
 }
 
 /// App-level keyboard handling, shared by the real loop and the headless tests.
@@ -125,6 +127,12 @@ pub fn launch(ws: gotham::Workspace, services: bool, capture: bool) -> anyhow::R
             traffic_lights: Some((16.0, 25.0)),
             drag_regions: true,
         })
+        // Closing the window hides Gotham while it keeps running in the menu bar.
+        .on_close_request(|_s: &mut App, tx: &mut rune::Tx| {
+            tx.hide_app();
+            rune::CloseResponse::Defer
+        })
+        .keep_running()
         .run();
     Ok(())
 }

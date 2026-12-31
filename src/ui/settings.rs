@@ -441,6 +441,113 @@ fn updates(s: &App, k: &Kit) -> El {
         .key("updates-card")
 }
 
+/// Menu bar and foreground capture controls.
+fn services_card(s: &App, k: &Kit) -> El {
+    let login_label = match s.login_enabled {
+        Some(true) => "Enabled".to_owned(),
+        Some(false) => "Disabled".to_owned(),
+        None => "Unknown".to_owned(),
+    };
+    let card = col().w_full().gap(12.0)
+        .child(
+            row().w_full().center_y()
+                .child(
+                    col().gap(2.0)
+                        .child(text("Open at login").font(k.ty.ui).color(k.c.text_base))
+                        .child(text(login_label).font(k.ty.small).color(k.c.text_muted)),
+                )
+                .child(col().grow(1.0))
+                .child(
+                    Button::new(if s.login_enabled.unwrap_or(false) { "Disable" } else { "Enable" })
+                        .variant(ButtonVariant::Neutral)
+                        .control_size(ControlSize::Small)
+                        .on_press(|s: &mut App| s.toggle_login_item())
+                        .build(k)
+                        .key("toggle-login"),
+                ),
+        )
+        .child(
+            row().w_full().center_y()
+                .child(
+                    col().gap(2.0)
+                        .child(text("Foreground activity").font(k.ty.ui).color(k.c.text_base))
+                        .child(
+                            text(if s.capture_failed {
+                                "Recorder error".to_owned()
+                            } else if s.capture_on {
+                                "Recording".to_owned()
+                            } else {
+                                "Paused".to_owned()
+                            })
+                            .font(k.ty.small)
+                            .color(if s.capture_failed { k.c.danger.fg } else { k.c.text_muted }),
+                        ),
+                )
+                .child(col().grow(1.0))
+                .child(widgets::status_badge(
+                    if s.capture_failed { "Error" } else if s.capture_on { "Recording" } else { "Paused" },
+                    if s.capture_failed {
+                        Status::Rejected.color(k)
+                    } else if s.capture_on {
+                        Status::Ok.color(k)
+                    } else {
+                        Status::Neutral.color(k)
+                    },
+                    k,
+                ))
+                .child(
+                    Button::new(if s.capture_on { "Pause capture" } else { "Start capture" })
+                        .variant(if s.capture_on { ButtonVariant::Neutral } else { ButtonVariant::Submit })
+                        .control_size(ControlSize::Small)
+                        .disabled(s.activity.is_none())
+                        .on_press(|s: &mut App| s.toggle_capture())
+                        .build(k)
+                        .key("toggle-capture"),
+                ),
+        )
+        .child(
+            row().w_full().gap(8.0).center_y()
+                .child(
+                    Button::new(if s.titles_on { "Window titles: On" } else { "Window titles: Off" })
+                        .variant(ButtonVariant::Neutral)
+                        .control_size(ControlSize::Small)
+                        .disabled(s.activity.is_none())
+                        .on_press(|s: &mut App| s.toggle_titles())
+                        .build(k)
+                        .key("toggle-titles"),
+                )
+                .children((s.activity.is_some() && !s.titles_trusted).then(|| {
+                    Button::new("Accessibility settings")
+                        .variant(ButtonVariant::Neutral)
+                        .control_size(ControlSize::Small)
+                        .on_press(|s: &mut App| s.open_accessibility_settings())
+                        .build(k)
+                        .key("open-accessibility")
+                }))
+                .child(col().grow(1.0))
+                .child(
+                    Button::new(if s.pending_clear { "Confirm clear" } else { "Clear activity history" })
+                        .variant(if s.pending_clear { ButtonVariant::Danger } else { ButtonVariant::Neutral })
+                        .control_size(ControlSize::Small)
+                        .disabled(s.activity.is_none())
+                        .on_press(|s: &mut App| s.clear_activity())
+                        .build(k)
+                        .key("clear-activity"),
+                ),
+        )
+        .child(
+            text("The Chrome extension bridge (127.0.0.1:4782) and the Android LAN endpoint (port 4784) run while Gotham is open.")
+                .font(k.ty.small)
+                .color(k.c.text_faint)
+                .wrap(),
+        );
+    Card::new()
+        .title("Menu bar & activity capture", None)
+        .child(card)
+        .build(k)
+        .key("services-card")
+}
+
 pub fn body(s: &App, k: &Kit) -> El {
     col()
         .key("settings")
@@ -449,5 +556,6 @@ pub fn body(s: &App, k: &Kit) -> El {
         .gap(16.0)
         .child(appearance(s, k))
         .child(connectors(s, k))
+        .child(services_card(s, k))
         .child(updates(s, k))
 }

@@ -9,7 +9,7 @@ use std::{
 };
 
 #[derive(Default, PartialEq, Debug, Deserialize)]
-pub(super) struct Sample {
+pub(crate) struct Sample {
     #[serde(default)]
     pub kind: String,
     #[serde(default)]
@@ -22,7 +22,7 @@ pub(super) struct Sample {
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
-pub(super) enum Action {
+pub(crate) enum Action {
     Status,
     Read {
         day: i64,
@@ -38,7 +38,7 @@ pub(super) enum Action {
     },
 }
 
-pub(super) struct Recorder {
+pub(crate) struct Recorder {
     db: Connection,
     last: Option<(i64, i64, Sample)>,
     sleeping: bool,
@@ -55,7 +55,7 @@ fn now() -> i64 {
 }
 
 impl Recorder {
-    pub(super) fn open(path: &Path) -> rusqlite::Result<Self> {
+    pub(crate) fn open(path: &Path) -> rusqlite::Result<Self> {
         let db = Connection::open(path)?;
         db.execute_batch(
             "PRAGMA secure_delete=ON;
@@ -74,7 +74,7 @@ impl Recorder {
         })
     }
 
-    pub(super) fn open_workspace(workspace: &Workspace, start_capture: bool) -> Result<Self> {
+    pub(crate) fn open_workspace(workspace: &Workspace, start_capture: bool) -> Result<Self> {
         use std::os::unix::fs::PermissionsExt;
         let mut recorder = Self::open(&workspace.activity_path())?;
         std::fs::set_permissions(
@@ -87,14 +87,14 @@ impl Recorder {
         Ok(recorder)
     }
 
-    pub(super) fn settings(&self) -> rusqlite::Result<(bool, bool)> {
+    pub(crate) fn settings(&self) -> rusqlite::Result<(bool, bool)> {
         self.db
             .query_row("SELECT enabled,titles FROM settings", [], |row| {
                 Ok((row.get(0)?, row.get(1)?))
             })
     }
 
-    pub(super) fn status(&self) -> rusqlite::Result<Value> {
+    pub(crate) fn status(&self) -> rusqlite::Result<Value> {
         let (enabled, titles) = self.settings()?;
         Ok(json!({"enabled": enabled, "titles": titles, "failed": self.failed}))
     }
@@ -129,7 +129,7 @@ impl Recorder {
         Ok(())
     }
 
-    pub(super) fn tick(&mut self, event: i32, sample: Option<Sample>) -> rusqlite::Result<()> {
+    pub(crate) fn tick(&mut self, event: i32, sample: Option<Sample>) -> rusqlite::Result<()> {
         let at = now();
         match event {
             1 => self.sleeping = true,
@@ -175,7 +175,7 @@ impl Recorder {
         self.record(at, sample)
     }
 
-    pub(super) fn change(&mut self, action: &str) -> rusqlite::Result<()> {
+    pub(crate) fn change(&mut self, action: &str) -> rusqlite::Result<()> {
         match action {
             "start" | "pause" => {
                 self.db
@@ -216,7 +216,7 @@ impl Recorder {
         Ok(json!({"enabled": enabled, "titles": titles, "events": events, "failed": self.failed}))
     }
 
-    pub(super) fn handle(&mut self, workspace: &Workspace, action: Action) -> Result<Value> {
+    pub(crate) fn handle(&mut self, workspace: &Workspace, action: Action) -> Result<Value> {
         match action {
             Action::Status => Ok(self.status()?),
             Action::Read { day, until } => {

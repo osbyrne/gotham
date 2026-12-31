@@ -430,3 +430,80 @@ fn checking_updates_reports_the_status() {
         "the theme picker is laid out"
     );
 }
+
+#[test]
+fn the_services_rows_drive_login_capture_and_titles() -> anyhow::Result<()> {
+    let home = std::env::temp_dir().join(format!("gotham-svc-{}", uuid::Uuid::new_v4()));
+    let ws = gotham::Workspace::open_at(&home)?;
+    let (worker, _replies) = crate::ui::services::ActivityWorker::start(ws, false).unwrap();
+    let mut rt = Runtime::new(App::headless(), view, (1120.0, 2600.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    rt.update(move |s, _| {
+        s.tab = Tab::Settings;
+        s.login_enabled = Some(false);
+        s.activity = Some(worker);
+        s.titles_trusted = true;
+    });
+    rt.frame(0.0);
+    for key in [
+        "services-card",
+        "toggle-login",
+        "toggle-capture",
+        "toggle-titles",
+        "clear-activity",
+    ] {
+        assert!(rt.find(key).is_some(), "{key} is laid out");
+    }
+    // The clear button asks for confirmation before wiping history.
+    let (x, y) = rt.find("clear-activity").unwrap();
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(0.0);
+    assert!(
+        rt.state.pending_clear,
+        "the first click asks for confirmation"
+    );
+    let (x, y) = rt.find("clear-activity").unwrap();
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(0.0);
+    assert!(!rt.state.pending_clear, "the second click clears");
+    // Login item toggles call the shim at once; outside a bundled app it refuses, so the
+    // state reports Disabled either way.
+    let (x, y) = rt.find("toggle-login").unwrap();
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(0.0);
+    assert_eq!(
+        rt.state.login_enabled,
+        Some(false),
+        "the shim refuses outside a bundle"
+    );
+    let _ = std::fs::remove_dir_all(home);
+    Ok(())
+}
+
+#[test]
+fn the_worker_applies_capture_changes_and_reports_status() -> anyhow::Result<()> {
+    let home = std::env::temp_dir().join(format!("gotham-worker-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir(&home).unwrap();
+    let ws = gotham::Workspace::open_at(&home)?;
+    let (worker, replies) = crate::ui::services::ActivityWorker::start(ws, false).unwrap();
+    worker.change("start");
+    let status = replies
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("status reply");
+    assert_eq!(status["enabled"], true);
+    worker.change("pause");
+    let status = replies
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("status reply");
+    assert_eq!(status["enabled"], false);
+    worker.change("titles-on");
+    let status = replies
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("status reply");
+    assert_eq!(status["titles"], true);
+    let _ = std::fs::remove_dir_all(home);
+    Ok(())
+}
