@@ -12,7 +12,7 @@ Install JS dependencies for the extension and landing page with `bun install --f
 - Run `bun run app:build` to build and ad-hoc sign `target/release/Gotham.app` without launching it.
 - Run `bun run shared` to rebuild `blood/shared` into the WebAssembly runtime for mobile and the extension.
 - Run `cargo test --locked` to run the Rust tests, including headless UI tests.
-- For an isolated trial, use `GOTHAM_DATA=$(mktemp -d) bun run app`.
+- For an isolated trial, run `bun run app:local` in the Nix shell. It creates a fresh temporary data directory and prints its path.
 
 For headless API/mobile/extension access without opening the macOS window, run `bun run serve` (`cargo run --locked -- serve`). Use `GOTHAM_PORT` to change the server port (default `4781`) or `GOTHAM_DATA` to choose another data directory in either mode.
 

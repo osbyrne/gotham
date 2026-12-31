@@ -12,6 +12,7 @@
     "landing:deploy": "alchemy deploy --stage prod --profile osbyrne",
     "landing:plan": "alchemy plan --stage prod --profile osbyrne",
     "app": "scripts/macos.sh",
+    "app:local": "scripts/test-local.sh",
     "app:build": "scripts/macos.sh build",
     "shared": "scripts/shared.sh",
     "shared:test": "scripts/shared.sh test",
