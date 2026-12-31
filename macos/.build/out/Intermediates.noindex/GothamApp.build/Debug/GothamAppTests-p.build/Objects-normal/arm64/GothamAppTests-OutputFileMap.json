@@ -1,0 +1,29 @@
+{
+  "" : {
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/GothamAppTests-primary.dia",
+    "emit-module-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/GothamAppTests-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/GothamAppTests-primary-emit-module.dia",
+    "pch" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/GothamAppTests-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/GothamAppTests-primary.swiftdeps"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/DerivedSources/test_entry_point.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/test_entry_point.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/test_entry_point.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/test_entry_point.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/test_entry_point.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/test_entry_point.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/test_entry_point.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/test_entry_point.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/test_entry_point~partial.swiftmodule"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Tests/GothamAppTests/AppStoreTests.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/AppStoreTests.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/AppStoreTests.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/AppStoreTests.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/AppStoreTests.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/AppStoreTests.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/AppStoreTests.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/AppStoreTests.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamAppTests-p.build/Objects-normal/arm64/AppStoreTests~partial.swiftmodule"
+  }
+}

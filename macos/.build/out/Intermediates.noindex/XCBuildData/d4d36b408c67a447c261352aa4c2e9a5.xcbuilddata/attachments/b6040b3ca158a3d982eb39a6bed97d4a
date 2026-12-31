@@ -1,0 +1,4 @@
+module GothamApp {
+header "GothamApp-Swift.h"
+export *
+}

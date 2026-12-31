@@ -21,4 +21,6 @@
 /mobile/Modules/*/build/
 /mobile/Modules/*/nitrogen/generated/
 /blood/**/.blood/
-/macos/.build/
+/target/app-updater-*/
+/target/app-updater-src-*/
+/target/blood-*/

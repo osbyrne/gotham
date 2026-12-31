@@ -1,0 +1,10 @@
+Target dependency graph (4 targets)
+Target 'AllIncludingTests' in project 'Aggregate'
+➜ Explicit dependency on target 'GothamAppTests-product' in project 'GothamApp'
+➜ Dependency on target 'GothamAppTests-product' in project 'GothamApp' via transitive dependency through 'GothamAppTests-test-runner'
+➜ Explicit dependency on target 'gotham-macos-product' in project 'GothamApp'
+Target 'GothamAppTests-product' in project 'GothamApp'
+➜ Explicit dependency on target 'gotham-macos-product' in project 'GothamApp'
+➜ Explicit dependency on target 'GothamApp' in project 'GothamApp'
+Target 'GothamApp' in project 'GothamApp' (no dependencies)
+Target 'gotham-macos-product' in project 'GothamApp' (no dependencies)

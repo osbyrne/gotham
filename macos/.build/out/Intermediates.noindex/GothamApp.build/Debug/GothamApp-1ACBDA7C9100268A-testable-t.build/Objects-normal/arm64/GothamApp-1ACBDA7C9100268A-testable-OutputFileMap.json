@@ -1,0 +1,139 @@
+{
+  "" : {
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GothamApp-1ACBDA7C9100268A-testable-primary.dia",
+    "emit-module-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GothamApp-1ACBDA7C9100268A-testable-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GothamApp-1ACBDA7C9100268A-testable-primary-emit-module.dia",
+    "pch" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GothamApp-1ACBDA7C9100268A-testable-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GothamApp-1ACBDA7C9100268A-testable-primary.swiftdeps"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Sources/GothamApp/AppStore.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/AppStore.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/AppStore.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/AppStore.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/AppStore.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/AppStore.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/AppStore.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/AppStore.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/AppStore~partial.swiftmodule"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Sources/GothamApp/CalendarHealthViews.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/CalendarHealthViews.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/CalendarHealthViews.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/CalendarHealthViews.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/CalendarHealthViews.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/CalendarHealthViews.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/CalendarHealthViews.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/CalendarHealthViews.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/CalendarHealthViews~partial.swiftmodule"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Sources/GothamApp/ConnectorsSettingsViews.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ConnectorsSettingsViews.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ConnectorsSettingsViews.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ConnectorsSettingsViews.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ConnectorsSettingsViews.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ConnectorsSettingsViews.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ConnectorsSettingsViews.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ConnectorsSettingsViews.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ConnectorsSettingsViews~partial.swiftmodule"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Sources/GothamApp/ContentView.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ContentView.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ContentView.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ContentView.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ContentView.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ContentView.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ContentView.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ContentView.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/ContentView~partial.swiftmodule"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Sources/GothamApp/EventsSqlViews.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/EventsSqlViews.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/EventsSqlViews.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/EventsSqlViews.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/EventsSqlViews.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/EventsSqlViews.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/EventsSqlViews.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/EventsSqlViews.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/EventsSqlViews~partial.swiftmodule"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Sources/GothamApp/GlassComponents.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GlassComponents.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GlassComponents.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GlassComponents.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GlassComponents.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GlassComponents.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GlassComponents.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GlassComponents.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GlassComponents~partial.swiftmodule"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Sources/GothamApp/GothamApp.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GothamApp.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GothamApp.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GothamApp.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GothamApp.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GothamApp.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GothamApp.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GothamApp.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/GothamApp~partial.swiftmodule"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Sources/GothamApp/InboxView.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/InboxView.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/InboxView.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/InboxView.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/InboxView.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/InboxView.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/InboxView.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/InboxView.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/InboxView~partial.swiftmodule"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Sources/GothamApp/JSONValue.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/JSONValue.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/JSONValue.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/JSONValue.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/JSONValue.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/JSONValue.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/JSONValue.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/JSONValue.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/JSONValue~partial.swiftmodule"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Sources/GothamApp/MacServices.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/MacServices.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/MacServices.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/MacServices.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/MacServices.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/MacServices.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/MacServices.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/MacServices.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/MacServices~partial.swiftmodule"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Sources/GothamApp/OntologyDossierViews.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/OntologyDossierViews.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/OntologyDossierViews.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/OntologyDossierViews.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/OntologyDossierViews.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/OntologyDossierViews.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/OntologyDossierViews.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/OntologyDossierViews.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/OntologyDossierViews~partial.swiftmodule"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Sources/GothamApp/PlanView.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/PlanView.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/PlanView.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/PlanView.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/PlanView.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/PlanView.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/PlanView.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/PlanView.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/PlanView~partial.swiftmodule"
+  },
+  "/Users/osbyrne/code/osbyrne/gotham/macos/Sources/GothamApp/WorkerClient.swift" : {
+    "const-values" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/WorkerClient.swiftconstvalues",
+    "dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/WorkerClient.d",
+    "diagnostics" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/WorkerClient.dia",
+    "index-unit-output-path" : "/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/WorkerClient.o",
+    "llvm-bc" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/WorkerClient.bc",
+    "object" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/WorkerClient.o",
+    "swift-dependencies" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/WorkerClient.swiftdeps",
+    "swiftmodule" : "/Users/osbyrne/code/osbyrne/gotham/macos/.build/out/Intermediates.noindex/GothamApp.build/Debug/GothamApp-1ACBDA7C9100268A-testable-t.build/Objects-normal/arm64/WorkerClient~partial.swiftmodule"
+  }
+}
