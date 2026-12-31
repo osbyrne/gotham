@@ -1,4 +1,4 @@
-name: Release Gotham Blood
+name: Release Gotham
 
 on:
   push:
@@ -53,28 +53,28 @@ jobs:
           [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-[a-zA-Z0-9.-]+)?$ ]] || exit 1
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Run Blood and Rust tests
+      - name: Run SwiftUI and Rust tests
         run: |
-          ./scripts/blood.sh test
+          ./scripts/macos.sh test
           cargo test --locked
 
       - name: Build app bundle and package DMG
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          ./scripts/blood.sh build
-          APP="target/release/Gotham Blood.app"
+          ./scripts/macos.sh build
+          APP="target/release/Gotham.app"
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
           codesign --force --sign - "$APP"
           codesign --verify --deep --strict "$APP"
 
           mkdir -p dist
-          DMG="dist/Gotham-Blood-${VERSION}-macos-arm64.dmg"
+          DMG="dist/Gotham-${VERSION}-macos-arm64.dmg"
           STAGING="$(mktemp -d)"
           trap 'rm -rf "$STAGING"' EXIT
           cp -R "$APP" "$STAGING/"
           ln -s /Applications "$STAGING/Applications"
-          hdiutil create -volname "Gotham Blood" -srcfolder "$STAGING" -ov -format UDZO "$DMG"
+          hdiutil create -volname "Gotham" -srcfolder "$STAGING" -ov -format UDZO "$DMG"
           hdiutil verify "$DMG"
 
       - name: Check Ed25519 signing secret
@@ -94,7 +94,7 @@ jobs:
 
       - name: Sign release assets with Ed25519
         if: steps.signing.outputs.has_key == 'true'
-        uses: osbyrne/mac-app-updater@0c6c3ff676800a56ad4e07527d7d930244d2eedc
+        uses: osbyrne/app-updater@c0c19e9453799e0201823977aef87b68996c76a0 # v1.0.0
         env:
           MAC_APP_UPDATE_KEY: ${{ secrets.MAC_APP_UPDATE_KEY }}
         with:
@@ -103,7 +103,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Gotham-Blood-${{ steps.version.outputs.version }}-macos-arm64
+          name: Gotham-${{ steps.version.outputs.version }}-macos-arm64
           path: dist/*
           if-no-files-found: error
 
@@ -117,30 +117,9 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
-            ARGS=(--title "Gotham Blood $VERSION" --generate-notes)
+            ARGS=(--title "Gotham $VERSION" --generate-notes)
             if [[ "$TAG" == *-* ]]; then
               ARGS+=(--prerelease)
             fi
             gh release create "$TAG" dist/* "${ARGS[@]}"
-          fi
-
-      - name: Pin verified release image on trunk
-        if: github.ref_type == 'tag' && !contains(github.ref_name, '-')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          git fetch origin trunk
-          git switch --detach FETCH_HEAD
-          rm -rf published
-          DMG="Gotham-Blood-${VERSION}-macos-arm64.dmg"
-          gh release download "$TAG" --pattern "$DMG" --dir published
-          python3 scripts/pin-macos-release.py "$TAG" "published/$DMG" "dist/$DMG"
-          git add blood/desktop/prebuilt.nix
-          if ! git diff --cached --quiet; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m "Pin Gotham Blood $TAG prebuilt image for Nix"
-            git push origin HEAD:trunk
           fi
