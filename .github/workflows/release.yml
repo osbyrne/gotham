@@ -92,7 +92,7 @@ jobs:
 
       - name: Sign release assets with Ed25519
         if: steps.signing.outputs.has_key == 'true'
-        uses: osbyrne/app-updater@c0c19e9453799e0201823977aef87b68996c76a0 # v1.0.0
+        uses: osbyrne/app-updater@1fb58379ee7d807a98fa7a713ea4a2ebb4faf42a # v1.1.0
         env:
           MAC_APP_UPDATE_KEY: ${{ secrets.MAC_APP_UPDATE_KEY }}
         with:
