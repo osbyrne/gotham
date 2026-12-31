@@ -1,10 +1,13 @@
 use gotham::Workspace;
 
 mod desktop;
+mod ui;
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    if args.is_empty() || args == ["serve"] {
+    if args.first().map(String::as_str) == Some("app") {
+        ui::run(&args[1..])
+    } else if args.is_empty() || args == ["serve"] {
         serve()
     } else if args.first().map(String::as_str) == Some("desktop-stdio") {
         desktop::run(&args[1..])

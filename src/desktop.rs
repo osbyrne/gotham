@@ -20,6 +20,33 @@ enum Request {
     Connectors(connectors::ConnectorCommand),
 }
 
+/// Starts the local desktop services behind a per-workspace lock: the Chrome extension bridge
+/// (127.0.0.1:4782), the mobile LAN endpoint (4784), and the local OAuth callback listener.
+/// Returns the lock file while it is held, or `None` when another instance owns the services.
+pub(crate) fn start_services(ws: &Workspace) -> Option<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let lock_file = std::fs::File::options()
+        .create(true)
+        .append(true)
+        .mode(0o600)
+        .open(ws.activity_path().with_extension("lock"))
+        .ok();
+
+    match lock_file {
+        Some(file) if file.try_lock().is_ok() => {
+            gotham::browser::desktop(ws.clone());
+            Some(file)
+        }
+        Some(_) => {
+            eprintln!(
+                "Another Gotham instance already owns this workspace's extension bridge and recorder."
+            );
+            None
+        }
+        None => None,
+    }
+}
+
 async fn dispatch(
     ws: &Workspace,
     recorder: &mut Option<activity::Recorder>,
@@ -66,33 +93,7 @@ pub async fn run(args: &[String]) -> Result<()> {
     let services = args.iter().any(|a| a == "--services");
     let start_capture = args.iter().any(|a| a == "--capture");
 
-    let _lock = if services {
-        use std::os::unix::fs::OpenOptionsExt;
-        let lock_file = std::fs::File::options()
-            .create(true)
-            .append(true)
-            .mode(0o600)
-            .open(ws.activity_path().with_extension("lock"))
-            .ok();
-
-        match lock_file {
-            Some(file) if file.try_lock().is_ok() => {
-                // Start the Chrome extension bridge (127.0.0.1:4782), mobile LAN endpoint (4784),
-                // and local OAuth callback listener.
-                gotham::browser::desktop(ws.clone());
-                Some(file)
-            }
-            Some(_) => {
-                eprintln!(
-                    "Another Gotham instance already owns this workspace's extension bridge and recorder."
-                );
-                None
-            }
-            None => None,
-        }
-    } else {
-        None
-    };
+    let _lock = if services { start_services(&ws) } else { None };
 
     let mut recorder = if services || start_capture {
         activity::Recorder::open_workspace(&ws, start_capture).ok()
