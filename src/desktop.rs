@@ -6,7 +6,6 @@ use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
 
 mod activity;
-#[cfg(target_os = "macos")]
 mod updates;
 
 #[derive(Deserialize)]
@@ -17,7 +16,6 @@ enum Request {
     Calendar(calendar::Request),
     Health,
     Activity(activity::Action),
-    #[cfg(target_os = "macos")]
     Updates(updates::Action),
     Connectors(connectors::ConnectorCommand),
 }
@@ -42,11 +40,9 @@ async fn dispatch(
                 .ok_or_else(|| anyhow!("Activity storage unavailable"))?
                 .handle(ws, action)
         }
-        #[cfg(target_os = "macos")]
         Request::Updates(action) => updates::handle(action),
         Request::Connectors(input) => {
             let result = connectors::handle(ws, input).await?;
-            #[cfg(target_os = "macos")]
             if let Some(url) = result.get("authorize_url").and_then(Value::as_str) {
                 let status = std::process::Command::new("/usr/bin/open")
                     .arg(url)
@@ -71,20 +67,11 @@ pub async fn run(args: &[String]) -> Result<()> {
     let start_capture = args.iter().any(|a| a == "--capture");
 
     let _lock = if services {
-        #[cfg(unix)]
-        let lock_file = {
-            use std::os::unix::fs::OpenOptionsExt;
-            std::fs::File::options()
-                .create(true)
-                .append(true)
-                .mode(0o600)
-                .open(ws.activity_path().with_extension("lock"))
-                .ok()
-        };
-        #[cfg(not(unix))]
+        use std::os::unix::fs::OpenOptionsExt;
         let lock_file = std::fs::File::options()
             .create(true)
             .append(true)
+            .mode(0o600)
             .open(ws.activity_path().with_extension("lock"))
             .ok();
 

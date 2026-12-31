@@ -75,15 +75,12 @@ impl Recorder {
     }
 
     pub(super) fn open_workspace(workspace: &Workspace, start_capture: bool) -> Result<Self> {
+        use std::os::unix::fs::PermissionsExt;
         let mut recorder = Self::open(&workspace.activity_path())?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(
-                workspace.activity_path(),
-                std::fs::Permissions::from_mode(0o600),
-            )?;
-        }
+        std::fs::set_permissions(
+            workspace.activity_path(),
+            std::fs::Permissions::from_mode(0o600),
+        )?;
         if start_capture {
             recorder.change("start")?;
         }
