@@ -41,6 +41,11 @@ struct GothamApp: App {
                 }
                 .keyboardShortcut("r", modifiers: .command)
 
+                Button("Settings") {
+                    delegate.store?.navigate(to: .settings)
+                }
+                .keyboardShortcut(",", modifiers: .control)
+
                 Divider()
 
                 ForEach(Array(GothamPage.sidebarPages.enumerated()), id: \.offset) { index, page in

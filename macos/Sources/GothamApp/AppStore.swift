@@ -17,12 +17,11 @@ public enum GothamPage: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
 
     public static let sidebarPages: [GothamPage] = [
-        .inbox, .plan, .events, .ontology, .calendar, .sleep, .meals, .connectors, .settings,
+        .inbox, .plan, .events, .ontology, .calendar, .sleep, .meals,
     ]
 
     public static let workspacePages: [GothamPage] = [.inbox, .plan, .events, .ontology]
     public static let schedulePages: [GothamPage] = [.calendar, .sleep, .meals]
-    public static let systemPages: [GothamPage] = [.connectors, .settings]
 
     public var title: String {
         switch self {
@@ -60,6 +59,7 @@ public enum GothamPage: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .sql: return .events
         case .dossier: return .ontology
+        case .connectors: return .settings
         default: return self
         }
     }
@@ -76,7 +76,7 @@ public enum GothamPage: String, CaseIterable, Identifiable, Sendable {
         case .sleep: return "Typical sleep rhythm and recorded sessions"
         case .meals: return "Daily nutrition summary and recent meals"
         case .connectors: return "OAuth accounts and local sync sources"
-        case .settings: return "Appearance, activity capture, and updates"
+        case .settings: return "Appearance, connectors, activity capture, and updates"
         }
     }
 }
@@ -111,6 +111,7 @@ public enum ReplyKind: Sendable, Equatable {
     case saved
     case evidence
     case sync
+    case updates
     case install
     case store
     case activity
@@ -152,6 +153,7 @@ public final class AppStore {
     public var columnVisibility: NavigationSplitViewVisibility = .all
 
     public var data: JSONValue = .null
+    public var updatesData: JSONValue = .null
     public var evidence: JSONValue = .null
     public var error: String = ""
     public var notice: String = ""
@@ -403,6 +405,7 @@ public final class AppStore {
             await send(api: "connectors", input: ["op": "list"], reply: .replace)
         case .settings:
             refreshHostPermissions()
+            await send(api: "connectors", input: ["op": "list"], reply: .replace)
         }
     }
 
@@ -579,6 +582,60 @@ public final class AppStore {
         }
     }
 
+    public func configureAndConnect(
+        provider: String,
+        clientID: String,
+        clientSecret: String,
+        startAuth: Bool
+    ) async {
+        guard !busy else { return }
+        let trimmedID = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedID.isEmpty else {
+            error = "Enter a Client ID."
+            return
+        }
+        let trimmedSecret = clientSecret.trimmingCharacters(in: .whitespacesAndNewlines)
+        var input: [String: Any] = [
+            "op": "configure",
+            "provider": provider,
+            "client_id": trimmedID,
+        ]
+        if !trimmedSecret.isEmpty {
+            input["client_secret"] = trimmedSecret
+        }
+        await send(api: "connectors", input: input, reply: .reload)
+        if startAuth && error.isEmpty {
+            await send(
+                api: "connectors",
+                input: ["op": "start_auth", "provider": provider],
+                reply: .reload
+            )
+        }
+    }
+
+    public func setConnectorToken(
+        provider: String,
+        accessToken: String,
+        accountLabel: String
+    ) async {
+        guard !busy else { return }
+        let token = accessToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty else {
+            error = "Enter an access token."
+            return
+        }
+        let label = accountLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+        var input: [String: Any] = [
+            "op": "set_token",
+            "provider": provider,
+            "access_token": token,
+        ]
+        if !label.isEmpty {
+            input["account_label"] = label
+        }
+        await send(api: "connectors", input: input, reply: .reload)
+    }
+
     public func toggleLoginItem() {
         let enable = !loginState.isEnabled
         switch host.setLoginItem(enabled: enable) {
@@ -615,20 +672,20 @@ public final class AppStore {
 
     public func checkForUpdates() async {
         guard !busy else { return }
-        data = .null
-        await send(api: "updates", input: ["op": "check"], reply: .replace)
+        updatesData = .null
+        await send(api: "updates", input: ["op": "check"], reply: .updates)
     }
 
     public func openStoreUpdates() async {
         guard !busy else { return }
-        guard data.field("channel") == "nix", data.bool("managed") else { return }
+        guard updatesData.field("channel") == "nix", updatesData.bool("managed") else { return }
         await send(api: "updates", input: ["op": "store"], reply: .store)
     }
 
     public func installUpdate() async {
         guard !busy else { return }
-        let version = data.field("available")
-        guard data.field("channel") == "github", !version.isEmpty else { return }
+        let version = updatesData.field("available")
+        guard updatesData.field("channel") == "github", !version.isEmpty else { return }
         await send(api: "updates", input: ["op": "install", "version": version], reply: .install)
     }
 
@@ -741,6 +798,8 @@ public final class AppStore {
             if page != .settings {
                 await refresh()
             }
+        case .updates:
+            updatesData = payload
         case .replace:
             data = payload
         case .evidence:
@@ -755,8 +814,9 @@ public final class AppStore {
                 }
             }
             if kind == .sync {
-                let listKey = (page == .connectors) ? "results" : "sync"
-                let nameKey = (page == .connectors) ? "provider" : "source"
+                let isConnectors = (page == .connectors || page == .settings)
+                let listKey = isConnectors ? "results" : "sync"
+                let nameKey = isConnectors ? "provider" : "source"
                 notice = formatSyncSummary(payload, listKey: listKey, nameKey: nameKey)
             }
             let reportID = payload.number("report_id")

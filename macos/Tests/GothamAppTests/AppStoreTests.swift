@@ -126,11 +126,11 @@ struct AppStoreTests {
         let worker = MockWorker()
         let store = AppStore(worker: worker, host: MockHost())
         store.page = .settings
-        await store.receive(try JSONValue.decode(#"{"data":{"channel":"nix","managed":false}}"#), for: .replace)
+        await store.receive(try JSONValue.decode(#"{"data":{"channel":"nix","managed":false}}"#), for: .updates)
         await store.openStoreUpdates()
         #expect(worker.sentRequests.isEmpty)
 
-        await store.receive(try JSONValue.decode(#"{"data":{"channel":"nix","managed":true}}"#), for: .replace)
+        await store.receive(try JSONValue.decode(#"{"data":{"channel":"nix","managed":true}}"#), for: .updates)
         await store.installUpdate()
         #expect(worker.sentRequests.isEmpty)
 
@@ -146,7 +146,7 @@ struct AppStoreTests {
         store.page = .settings
         store.onRequestQuit = { quitCalled = true }
 
-        await store.receive(try JSONValue.decode(#"{"data":{"channel":"github","available":"1.2.3"}}"#), for: .replace)
+        await store.receive(try JSONValue.decode(#"{"data":{"channel":"github","available":"1.2.3"}}"#), for: .updates)
         #expect(!store.shouldRestart)
         #expect(!quitCalled)
 
@@ -168,13 +168,36 @@ struct AppStoreTests {
         try worker.enqueue(#"{"data":{"enabled":true,"titles":false,"failed":false}}"#)
         let store = AppStore(worker: worker, host: MockHost())
         store.page = .settings
-        await store.receive(try JSONValue.decode(#"{"data":{"channel":"github","current":"0.2.0"}}"#), for: .replace)
+        await store.receive(try JSONValue.decode(#"{"data":{"channel":"github","current":"0.2.0"}}"#), for: .updates)
 
         await store.toggleCapture()
         #expect(store.captureEnabled)
         #expect(!store.captureTitles)
         #expect(!store.captureFailed)
-        #expect(store.data.field("channel") == "github")
+        #expect(store.updatesData.field("channel") == "github")
+    }
+
+    @Test("connectors can be configured and connected from settings")
+    func connectorConfigureAndToken() async throws {
+        let worker = MockWorker()
+        let store = AppStore(worker: worker, host: MockHost())
+        store.page = .settings
+
+        await store.setConnectorToken(provider: "github", accessToken: "ghp_test", accountLabel: "osbyrne")
+        #expect(worker.sentRequests[0]["api"].stringValue == "connectors")
+        #expect(worker.sentRequests[0]["input"].field("op") == "set_token")
+        #expect(worker.sentRequests[0]["input"].field("provider") == "github")
+        #expect(worker.sentRequests[0]["input"].field("access_token") == "ghp_test")
+
+        await store.configureAndConnect(
+            provider: "google",
+            clientID: "cid-123",
+            clientSecret: "",
+            startAuth: true
+        )
+        let ops = worker.sentRequests.map { $0["input"].field("op") }
+        #expect(ops.contains("configure"))
+        #expect(ops.contains("start_auth"))
     }
 
     @Test("formatter helpers produce expected output")

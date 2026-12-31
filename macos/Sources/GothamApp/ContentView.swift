@@ -43,16 +43,14 @@ struct ContentView: View {
                             .help("Working…")
                     }
 
-                    if store.page != .settings {
-                        Button {
-                            Task { await store.refresh() }
-                        } label: {
-                            Label("Refresh", systemImage: "arrow.clockwise")
-                        }
-                        .keyboardShortcut("r", modifiers: .command)
-                        .disabled(store.busy)
-                        .help("Refresh (⌘R)")
+                    Button {
+                        Task { await store.refresh() }
+                    } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise")
                     }
+                    .keyboardShortcut("r", modifiers: .command)
+                    .disabled(store.busy)
+                    .help("Refresh (⌘R)")
                 }
             }
         }
@@ -61,9 +59,13 @@ struct ContentView: View {
 
     private var sidebar: some View {
         let selectionBinding = Binding<GothamPage?>(
-            get: { store.page.sidebarSelection },
+            get: {
+                store.page == .settings || store.page == .connectors
+                    ? nil
+                    : store.page.sidebarSelection
+            },
             set: { newPage in
-                guard let newPage, newPage != store.page.sidebarSelection || store.page != newPage else {
+                guard let newPage, newPage != store.page else {
                     return
                 }
                 store.navigate(to: newPage)
@@ -81,31 +83,32 @@ struct ContentView: View {
                     sidebarRow(page)
                 }
             }
-            Section("System") {
-                ForEach(GothamPage.systemPages) { page in
-                    sidebarRow(page)
-                }
-            }
         }
         .listStyle(.sidebar)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            HStack(spacing: 10) {
-                Image(systemName: "eye.fill")
-                    .font(.headline)
-                    .foregroundStyle(.tint)
-                Text("Gotham")
-                    .font(.headline.weight(.semibold))
-                Spacer()
-                if store.captureEnabled {
-                    Circle()
-                        .fill(.green)
-                        .frame(width: 7, height: 7)
-                        .help("Recording activity")
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack {
+                let isSettings = store.page == .settings || store.page == .connectors
+                Button {
+                    store.navigate(to: .settings)
+                } label: {
+                    Image(systemName: isSettings ? "gearshape.fill" : "gearshape")
+                        .font(.body)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Circle())
                 }
+                .buttonStyle(.plain)
+                .glassEffect(
+                    isSettings ? .regular.tint(.accentColor.opacity(0.28)).interactive() : .regular.interactive(),
+                    in: Circle()
+                )
+                .accessibilityLabel("Settings")
+                .help("Settings (⌃,)")
+                .disabled(store.busy)
+
+                Spacer()
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 10)
-            .padding(.bottom, 8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
         }
     }
 
@@ -135,9 +138,7 @@ struct ContentView: View {
             SleepView(store: store)
         case .meals:
             MealsView(store: store)
-        case .connectors:
-            ConnectorsView(store: store)
-        case .settings:
+        case .connectors, .settings:
             SettingsView(store: store)
         }
     }
